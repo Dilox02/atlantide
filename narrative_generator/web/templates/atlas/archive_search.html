@@ -1,0 +1,10 @@
+{% if search or page.paginator.count > 7 %}
+<form class="archive-search" method="get" action="{{ request.path }}{{ anchor|default:'' }}" role="search">
+  <label for="search-title">Cerca per titolo</label>
+  <div>
+    <input type="search" id="search-title" name="q" value="{{ search }}">
+    <button type="submit" class="button button-secondary">Cerca</button>
+    {% if search %}<a href="{{ request.path }}{{ anchor|default:'' }}">Azzera ricerca</a>{% endif %}
+  </div>
+</form>
+{% endif %}

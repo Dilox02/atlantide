@@ -36,7 +36,14 @@ from .prompts import (
 )
 from .providers import BackendError, Embedder, LocalLLM
 from .seeds import integer_seed, sample_seed
-from .storage import BudgetExhausted, VectorIndex, Workspace, now, write_json
+from .storage import (
+    FINAL_STATES,
+    BudgetExhausted,
+    VectorIndex,
+    Workspace,
+    now,
+    write_json,
+)
 
 
 class CandidateRejected(ValueError):
@@ -118,7 +125,7 @@ class StoryEngine:
     def run(self):
         self.storage.sync(self.vectors)
         for row in self.storage.jobs(self.config.run_id):
-            if row["status"] in {"complete", "quarantined", "failed"}:
+            if row["status"] in FINAL_STATES:
                 continue
             index = row["job_index"]
             job = StoryJob(self, index)

@@ -8,20 +8,14 @@
     <p class="synopsis">Scegli un punto per scoprire un racconto e i suoi finali.</p>
     <a class="button button-secondary home-generate" href="{% url 'generate' %}">Genera racconti <span aria-hidden="true">↗</span></a>
   </section>
-  {% if selected %}
     <section id="esplora" class="story-explorer" aria-label="Esplora le storie">
       <div class="star-map">
         <header class="star-map-header">
           <h2>Mappa</h2>
-          <span>{{ catalog|length }} {% if catalog|length == 1 %}racconto{% else %}racconti{% endif %}</span>
+          <span>{{ page.paginator.count }} {% if page.paginator.count == 1 %}racconto{% else %}racconti{% endif %}</span>
         </header>
-        {% if catalog|length > 7 %}
-          <label class="star-search" hidden>
-            <span>Cerca per titolo</span>
-            <input type="search" id="star-search" placeholder="Titolo del racconto">
-          </label>
-          <p class="star-no-results" role="status" hidden>Nessun racconto corrisponde alla ricerca.</p>
-        {% endif %}
+        {% include "atlas/archive_search.html" with anchor="#esplora" %}
+        {% if selected %}
         <ul class="story-stars{% if catalog|length <= 4 %} story-stars-labelled{% endif %}" aria-label="Punti dei racconti">
           {% for story in catalog %}
             <li>
@@ -34,7 +28,12 @@
             </li>
           {% endfor %}
         </ul>
+        {% include "atlas/pagination.html" with anchor="#esplora" %}
+        {% else %}
+          <p class="notice">{% if search %}Nessun racconto trovato.{% else %}L’archivio è ancora vuoto.{% endif %}</p>
+        {% endif %}
       </div>
+      {% if selected %}
       <article class="story-preview" aria-labelledby="preview-title" aria-live="polite">
         <p class="preview-genre" {% if not selected.genre %}hidden{% endif %}>{{ selected.genre }}</p>
         <h2 id="preview-title">{{ selected.title }}</h2>
@@ -47,10 +46,8 @@
           Leggi il racconto <span aria-hidden="true">↗</span>
         </a>
       </article>
+      {% endif %}
     </section>
-    {{ catalog|json_script:"story-index" }}
-  {% else %}
-    <p class="notice">L’archivio è ancora vuoto.</p>
-  {% endif %}
+    {% if selected %}{{ catalog|json_script:"story-index" }}{% endif %}
 </main>
 {% endblock %}

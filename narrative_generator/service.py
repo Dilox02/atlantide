@@ -9,7 +9,6 @@ from .providers import HTTPEmbedder, HTTPModel
 from .storage import VectorIndex, Workspace
 
 logger = logging.getLogger(__name__)
-FINAL_STATES = {"complete", "quarantined", "failed"}
 
 
 def run_engine(workspace, config):
@@ -21,7 +20,7 @@ def run_engine(workspace, config):
     embedder = HTTPEmbedder(config.embeddings, api_key=api_key)
     with VectorIndex(workspace.directory, embedder.model_id) as index:
         result = StoryEngine(workspace, index, config, model, embedder, judge).run()
-    return result and any(row["status"] == "complete" for row in workspace.jobs(config.run_id))
+    return result and bool(workspace.job_counts(config.run_id).get("complete"))
 
 
 class GenerationBusy(RuntimeError):
@@ -51,7 +50,7 @@ class BackgroundGenerator:
                 try:
                     if config is not None:
                         workspace.register(config, config.generation.count)
-                    if not any(row["status"] not in FINAL_STATES for row in workspace.jobs(run_id)):
+                    if workspace.next_unfinished(run_id) is None:
                         raise ValueError("Questo run è già terminato.")
                     self.worker = Thread(target=self._work, args=(directory, run_id, writer), daemon=True)
                     self.active_run = directory, run_id
@@ -68,7 +67,7 @@ class BackgroundGenerator:
                     run_engine(workspace, workspace.config(run_id))
                 except Exception as error:
                     logger.exception("Generazione interrotta nel run %s", run_id)
-                    first = next((row for row in workspace.jobs(run_id) if row["status"] not in FINAL_STATES), None)
+                    first = workspace.next_unfinished(run_id)
                     if first:
                         message = str(error) if isinstance(error, ValueError) else "Il generatore si è interrotto."
                         workspace.status(run_id, first["job_index"], "retryable_error", error=message)

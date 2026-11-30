@@ -1,0 +1,11 @@
+{% if page.has_other_pages %}
+<nav class="pagination" aria-label="Paginazione">
+  {% if page.has_previous %}
+    <a class="button button-secondary" href="{% querystring page=page.previous_page_number storia=None %}{{ anchor|default:'' }}">Precedente</a>
+  {% endif %}
+  <span aria-current="page">Pagina {{ page.number }} di {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}
+    <a class="button button-secondary" href="{% querystring page=page.next_page_number storia=None %}{{ anchor|default:'' }}">Successiva</a>
+  {% endif %}
+</nav>
+{% endif %}

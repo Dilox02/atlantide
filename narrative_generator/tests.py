@@ -14,7 +14,7 @@ from .exporter import export
 from .prompts import BaseDraft, Branch, Goals, Verdict
 from .providers import BackendError, Endpoint, ModelReply
 from .rollouts import RolloutImporter
-from .storage import StoryLibrary, VectorIndex, Workspace, tree_data
+from .storage import StoryLibrary, VectorIndex, Workspace, tree_data, write_json
 
 
 def demo_tree():
@@ -379,7 +379,8 @@ class OptionsTests(SimpleTestCase):
         self.assertContains(self.client.get(published), "Storia originale")
         download = self.client.get("/racconti/esporta/")
         self.assertEqual(download["Content-Disposition"], 'attachment; filename="atlantide-storie.json"')
-        bundle = download.json()
+        self.assertTrue(download.streaming)
+        bundle = json.loads(b"".join(download.streaming_content))
         self.assertEqual(len(bundle["stories"]), 2)
         for story in bundle["stories"]:
             tree = StoryTree.model_validate(story)
@@ -387,3 +388,62 @@ class OptionsTests(SimpleTestCase):
         with redirect_stdout(StringIO()):
             self.assertEqual(main(["--data-dir", str(self.directory), "export-stories"]), 0)
         self.assertEqual(json.loads((self.directory / "exports/storie.json").read_text(encoding="utf-8")), bundle)
+
+    def test_archive_paginates_and_searches_beyond_the_current_page(self):
+        original = demo_tree()
+        with Workspace(self.directory) as workspace, VectorIndex(self.directory) as index:
+            for number in range(1, 51):
+                tree = original.model_copy(update={
+                    "tree_id": f"serie-{number:02}", "title": f"Racconto {number:02}",
+                })
+                workspace.stage(tree, [], content_hash=digest(tree.tree_id), plot_hash=None, seed_signature=None,
+                                split="validation")
+            workspace.sync(index)
+        legacy = self.directory / "manifests/serie-50.json"
+        metadata = json.loads(legacy.read_bytes())
+        del metadata["summary"]
+        write_json(legacy, metadata)
+
+        with patch.object(StoryLibrary, "read", autospec=True, side_effect=StoryLibrary.read) as full_read:
+            first = self.client.get("/")
+        self.assertEqual({call.args[1] for call in full_read.call_args_list}, {"capo-bruma", "serie-50"})
+        self.assertContains(first, "Pagina 1 di 3")
+        self.assertContains(first, 'class="story-star"', count=24)
+        self.assertNotContains(first, 'data-story="serie-37"')
+        with patch.object(StoryLibrary, "read", side_effect=AssertionError("Un albero è stato riletto.")):
+            second = self.client.get("/?storia=serie-37")
+            self.assertContains(second, "Pagina 2 di 3")
+            self.assertContains(second, '<h2 id="preview-title">Racconto 37</h2>', html=True)
+            self.assertContains(second, 'class="story-star"', count=24)
+            last = self.client.get("/racconti/?q=RACCONTO&page=3")
+            self.assertContains(last, "Pagina 3 di 3")
+            self.assertContains(last, "Racconto 50")
+            self.assertContains(last, '?q=RACCONTO&amp;page=2')
+            self.assertNotContains(last, "Racconto 01")
+            found = self.client.get("/?q=racconto+50")
+            self.assertContains(found, 'class="story-star"', count=1)
+            self.assertContains(found, 'data-story="serie-50"')
+            empty = self.client.get("/?q=nessuna+corrispondenza")
+            self.assertContains(empty, "Nessun racconto trovato.")
+            self.assertContains(empty, "Azzera ricerca")
+
+    def test_run_status_paginates_jobs_but_counts_the_entire_run(self):
+        run_id = "web_many"
+        with Workspace(self.directory) as workspace:
+            config = Config(run_id=run_id, master_seed=23)
+            workspace.register(config, 60)
+            for index in range(27):
+                workspace.status(run_id, index, "complete")
+            for index in range(11):
+                workspace.register(config.model_copy(update={"run_id": f"web_history_{index:02}"}), 1)
+        second = self.client.get(f"/generazione/{run_id}/stato/?page=2").json()
+        self.assertEqual((second["page"], second["pages"], second["total"], second["finished"]), (2, 3, 60, 27))
+        self.assertEqual((second["jobs"][0]["number"], second["jobs"][-1]["number"]), (26, 50))
+        final = self.client.get(f"/generazione/{run_id}/?page=3")
+        self.assertContains(final, "Racconto 51")
+        self.assertNotContains(final, "Racconto 50")
+        self.assertContains(final, "27 di 60 racconti elaborati")
+        history = self.client.get("/generazione/?page=2")
+        self.assertContains(history, "Pagina 2 di 2")
+        self.assertContains(history, "web_history_00")
+        self.assertContains(history, run_id)

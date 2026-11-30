@@ -11,13 +11,19 @@ from .storage import StoryLibrary, Workspace, atomic_stream, tree_data, write_js
 TASKS = ("memory", "causality", "decision", "preference", "planning", "counterfactual")
 
 
-def story_bundle(directory: Path) -> dict:
-    stories = sorted(StoryLibrary(directory).stories(), key=lambda tree: tree.tree_id)
-    return {
-        "format": "atlantide.story_dataset",
-        "version": 1,
-        "stories": [tree_data(tree) for tree in stories],
-    }
+class StoryBundle:
+    def __init__(self, directory: Path):
+        self.library = StoryLibrary(directory)
+        self.count = 0
+
+    def __iter__(self):
+        self.count = 0
+        yield '{"format":"atlantide.story_dataset","version":1,"stories":[\n'
+        for tree in self.library.stories():
+            separator = ",\n" if self.count else ""
+            yield separator + canonical(tree_data(tree))
+            self.count += 1
+        yield "\n]}\n"
 
 
 def load_token_counter(folder: Path) -> Callable[[str], int]:

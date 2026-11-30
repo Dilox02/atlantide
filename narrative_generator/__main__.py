@@ -10,10 +10,10 @@ from portalocker.exceptions import LockException
 
 from .config import DEFAULT_DATA, load_config
 from .domain import StoryTree, digest
-from .exporter import TASKS, export, load_token_counter, story_bundle
+from .exporter import TASKS, StoryBundle, export, load_token_counter
 from .preferences import PreferenceStore
 from .service import run_engine
-from .storage import VectorIndex, Workspace, write_json
+from .storage import VectorIndex, Workspace, atomic_stream, write_json
 
 
 def parser():
@@ -98,7 +98,7 @@ def statistics(workspace, run_id):
         settings[tree.seed.model_extra.get("setting", "sconosciuto")] += 1
         labels.update(outcome.label for outcome in tree.outcomes)
         plots.update(tree.seed.model_extra.get("mechanisms", []))
-    jobs = Counter(row["status"] for row in workspace.jobs(run_id))
+    jobs = workspace.job_counts(run_id)
     model = workspace.connection.execute(
         """SELECT COUNT(*),COALESCE(SUM(tokens),0),ROUND(COALESCE(SUM(seconds),0),2)
            FROM requests WHERE run_id=?""", (run_id,)
@@ -121,9 +121,11 @@ def main(argv=None) -> int:
     try:
         if command == "export-stories":
             path = arguments.output or directory / "exports" / "storie.json"
-            bundle = story_bundle(directory)
-            write_json(path, bundle)
-            print(json.dumps({"path": str(path.resolve()), "stories": len(bundle["stories"])}, ensure_ascii=False))
+            bundle = StoryBundle(directory)
+            with atomic_stream(path) as output:
+                for chunk in bundle:
+                    output.write(chunk)
+            print(json.dumps({"path": str(path.resolve()), "stories": bundle.count}, ensure_ascii=False))
             return 0
         with Workspace(directory) as workspace:
             if command in {"init", "generate", "resume", "index", "dedup"}:

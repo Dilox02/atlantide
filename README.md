@@ -15,13 +15,15 @@ python -m narrative_generator serve
 
 Apri la [mappa di Atlantide](http://127.0.0.1:8765/) e seleziona un punto per vedere l’anteprima del racconto. Il dimostrativo *Il faro di Capo Bruma* funziona senza modelli. L’[archivio](http://127.0.0.1:8765/racconti/) offre la vista in elenco. Il server di sviluppo ascolta solo su loopback.
 
+La mappa e l’archivio mostrano 24 racconti per pagina. La ricerca per titolo copre tutto l’archivio. La cronologia mostra 10 run per pagina e la pagina di avanzamento mostra 25 job per pagina, con il conteggio del run intero.
+
 In un bivio puoi aprire più scelte per confrontare le anteprime affiancate. Ogni scelta porta a una continuazione distinta. Con **Segui questo ramo** passi al testo completo.
 
 Quando il modello genera un ramo, riceve per intero il testo dalla radice al bivio sul percorso corrente. Se il bivio appartiene a un ramo alternativo, il prefisso include i segmenti di quel ramo. La richiesta contiene anche lo stato al bivio, le regole e le azioni già disponibili. Il limite del backend determina quanto contesto può elaborare.
 
 ## Esporta storie e obiettivi
 
-In [Archivio](http://127.0.0.1:8765/racconti/) premi **Scarica storie e obiettivi**. Il JSON raccoglie tutti i racconti visibili, incluso il dimostrativo. Per ciascuno contiene il testo originale, i nodi con scelte e continuazioni, gli obiettivi in `goals` e gli esiti annotati in `outcomes`.
+In [Archivio](http://127.0.0.1:8765/racconti/) premi **Scarica storie e obiettivi**. Il JSON raccoglie l’intero archivio, incluso il dimostrativo, e viene prodotto un racconto alla volta. Per ciascuno contiene il testo originale, i nodi con scelte e continuazioni, gli obiettivi in `goals` e gli esiti annotati in `outcomes`.
 
 ```bash
 python -m narrative_generator export-stories --output storie.json

@@ -2,7 +2,6 @@ const storyIndex = new Map(JSON.parse(document.getElementById('story-index').tex
 const stars = document.querySelector('.story-stars');
 const markers = [...stars.querySelectorAll('.story-star')];
 const preview = document.querySelector('.story-preview');
-const search = document.getElementById('star-search');
 
 function selectStory(marker) {
   const story = storyIndex.get(marker.dataset.story);
@@ -31,24 +30,12 @@ stars.addEventListener('click', (event) => {
 });
 
 stars.addEventListener('keydown', (event) => {
-  const visible = markers.filter((marker) => !marker.parentElement.hidden);
-  const index = visible.indexOf(event.target);
+  const index = markers.indexOf(event.target);
   if (index < 0) return;
-  const firstRow = visible[0].parentElement.offsetTop;
-  const columns = visible.filter((marker) => Math.abs(marker.parentElement.offsetTop - firstRow) < 24).length;
+  const firstRow = markers[0].parentElement.offsetTop;
+  const columns = markers.filter((marker) => Math.abs(marker.parentElement.offsetTop - firstRow) < 24).length;
   const step = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns}[event.key];
   if (!step) return;
   event.preventDefault();
-  visible[Math.max(0, Math.min(visible.length - 1, index + step))].focus();
+  markers[Math.max(0, Math.min(markers.length - 1, index + step))].focus();
 });
-
-if (search) {
-  search.parentElement.hidden = false;
-  search.addEventListener('input', () => {
-    const term = search.value.trim().toLocaleLowerCase('it');
-    for (const marker of markers) {
-      marker.parentElement.hidden = !marker.getAttribute('aria-label').toLocaleLowerCase('it').includes(term);
-    }
-    document.querySelector('.star-no-results').hidden = markers.some((marker) => !marker.parentElement.hidden);
-  });
-}

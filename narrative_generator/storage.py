@@ -2,18 +2,24 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from uuid import NAMESPACE_URL, uuid5
 
 import portalocker
+from pydantic import BaseModel, ConfigDict, Field
 from qdrant_client import QdrantClient, models
 
 from .config import Config
-from .domain import StoryTree, canonical, digest
+from .domain import TREE_ID_PATTERN, StoryTree, canonical, digest
+
+FINAL_STATES = ("complete", "quarantined", "failed")
+SAMPLE_STORIES = Path(__file__).resolve().parent / "samples"
 
 
 def now() -> str:
@@ -44,18 +50,40 @@ def tree_data(tree: StoryTree) -> dict:
     return tree.model_dump(mode="json", exclude_unset=False)
 
 
+class StorySummary(BaseModel):
+    model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
+    tree_id: str = Field(pattern=f"^{TREE_ID_PATTERN}$")
+    title: str
+    genre: str
+    synopsis: str
+    height: int = Field(ge=1)
+    endings: int = Field(ge=0)
+
+    @classmethod
+    def from_tree(cls, tree: StoryTree) -> StorySummary:
+        return cls(tree_id=tree.tree_id, title=tree.title, height=tree.height_target,
+                   genre=str(tree.seed.model_extra.get("genre") or "").capitalize(),
+                   synopsis=str(tree.provenance.model_extra.get("synopsis") or ""),
+                   endings=sum(node.status == "terminal" for node in tree.nodes))
+
+
 class BudgetExhausted(ValueError):
     pass
 
 
 class Workspace:
-    def __init__(self, directory: Path):
+    def __init__(self, directory: Path, *, read_only=False):
         self.directory = directory
         self.trees = directory / "trees"
         self.manifests = directory / "manifests"
         self.ledger = directory / "jobs.sqlite"
+        self.read_only = read_only
 
     def __enter__(self):
+        if self.read_only:
+            self.connection = sqlite3.connect(self.ledger.resolve().as_uri() + "?mode=ro", uri=True, timeout=20)
+            self.connection.row_factory = sqlite3.Row
+            return self
         self.directory.mkdir(parents=True, exist_ok=True)
         self.connection = sqlite3.connect(self.ledger, timeout=20)
         self.connection.row_factory = sqlite3.Row
@@ -70,6 +98,7 @@ class Workspace:
                 tree_id TEXT UNIQUE, error TEXT, updated_at TEXT NOT NULL,
                 PRIMARY KEY(run_id, job_index)
             );
+            CREATE INDEX IF NOT EXISTS jobs_run_status ON jobs(run_id, status);
             CREATE TABLE IF NOT EXISTS checkpoints(
                 run_id TEXT, job_index INTEGER, key TEXT, value TEXT NOT NULL,
                 PRIMARY KEY(run_id, job_index, key),
@@ -119,9 +148,38 @@ class Workspace:
             raise ValueError(f"Run non trovato: {run_id}")
         return Config.model_validate_json(row["config"])
 
-    def jobs(self, run_id: str):
+    def jobs(self, run_id: str, *, limit=-1, offset=0):
         return self.connection.execute(
-            "SELECT * FROM jobs WHERE run_id=? ORDER BY job_index", (run_id,)
+            "SELECT * FROM jobs WHERE run_id=? ORDER BY job_index LIMIT ? OFFSET ?", (run_id, limit, offset),
+        ).fetchall()
+
+    def job_counts(self, run_id: str) -> dict[str, int]:
+        return dict(self.connection.execute(
+            "SELECT status, COUNT(*) FROM jobs WHERE run_id=? GROUP BY status", (run_id,),
+        ))
+
+    def run_seed(self, run_id: str) -> int:
+        row = self.connection.execute(
+            "SELECT json_extract(config, '$.master_seed') FROM runs WHERE id=?", (run_id,),
+        ).fetchone()
+        return row[0]
+
+    def next_unfinished(self, run_id: str):
+        return self.connection.execute(
+            """SELECT job_index FROM jobs WHERE run_id=? AND status NOT IN (?, ?, ?)
+               ORDER BY job_index LIMIT 1""",
+            (run_id, *FINAL_STATES),
+        ).fetchone()
+
+    def web_run_count(self) -> int:
+        return self.connection.execute("SELECT COUNT(*) FROM runs WHERE id GLOB 'web_*'").fetchone()[0]
+
+    def web_runs(self, *, limit, offset):
+        return self.connection.execute(
+            """SELECT run_id, COUNT(*) AS total, SUM(status='complete') AS published
+               FROM jobs WHERE run_id GLOB 'web_*' GROUP BY run_id
+               ORDER BY MAX(updated_at) DESC, run_id DESC LIMIT ? OFFSET ?""",
+            (limit, offset),
         ).fetchall()
 
     def status(self, run_id, index, status, *, tree_id=None, error=None):
@@ -217,6 +275,7 @@ class Workspace:
             write_json(self.manifests / f'{row["id"]}.json', {
                 "tree_id": row["id"], "family_id": row["family_id"], "status": "complete",
                 "sha256": row["checksum"], "split": row["split"],
+                "summary": StorySummary.from_tree(StoryTree.model_validate_json(row["document"])).model_dump(),
             })
             with self.connection as db:
                 db.execute("UPDATE trees SET indexed=1 WHERE id=?", (row["id"],))
@@ -275,7 +334,7 @@ class StoryLibrary:
         self.directory = directory
 
     def read(self, tree_id: str) -> StoryTree:
-        if not tree_id or any(char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for char in tree_id):
+        if not re.fullmatch(TREE_ID_PATTERN, tree_id):
             raise FileNotFoundError(tree_id)
         path = self.directory / "trees" / f"{tree_id}.json"
         manifest = self.directory / "manifests" / path.name
@@ -286,20 +345,45 @@ class StoryLibrary:
                     or digest(document.decode("utf-8")) != metadata.get("sha256")):
                 raise ValueError("Manifest o checksum non valido")
         else:
-            path = Path(__file__).resolve().parent / "samples" / path.name
+            path = SAMPLE_STORIES / path.name
             document = path.read_bytes()
         tree = StoryTree.model_validate_json(document)
         if tree.tree_id != tree_id or tree.provenance.validation_status != "accepted":
             raise ValueError("Identificatore o stato di pubblicazione invalido")
         return tree
 
-    def stories(self) -> list[StoryTree]:
-        samples = Path(__file__).resolve().parent / "samples"
-        files = [*(self.directory / "manifests").glob("*.json"), *samples.glob("*.json")]
-        stories = []
-        for tree_id in dict.fromkeys(path.stem for path in files):
+    def story_ids(self) -> list[str]:
+        manifests = (self.directory / "manifests").glob("*.json")
+        return sorted({path.stem for path in manifests} | {path.stem for path in SAMPLE_STORIES.glob("*.json")})
+
+    def stories(self):
+        for tree_id in self.story_ids():
             try:
-                stories.append(self.read(tree_id))
+                yield self.read(tree_id)
             except (OSError, ValueError):
                 continue
-        return stories
+
+    def summaries(self):
+        for tree_id in self.story_ids():
+            tree = self.directory / "trees" / f"{tree_id}.json"
+            manifest = self.directory / "manifests" / tree.name
+            try:
+                files = (tree, manifest) if manifest.is_file() else (SAMPLE_STORIES / tree.name,)
+                stamps = tuple(path.stat().st_mtime_ns for path in files)
+                yield cached_summary(self.directory, tree_id, stamps)
+            except (OSError, ValueError, TypeError):
+                continue
+
+
+@lru_cache(maxsize=4096)
+def cached_summary(directory: Path, tree_id: str, stamps: tuple[int, ...]) -> StorySummary:
+    if len(stamps) == 2 and stamps[0] <= stamps[1]:
+        metadata = json.loads((directory / "manifests" / f"{tree_id}.json").read_bytes())
+        if isinstance(metadata, dict) and metadata.get("status") == "complete" and metadata.get("tree_id") == tree_id:
+            summary = metadata.get("summary")
+            if isinstance(summary, dict) and summary.get("tree_id") == tree_id:
+                try:
+                    return StorySummary.model_validate(summary)
+                except ValueError:
+                    pass
+    return StorySummary.from_tree(StoryLibrary(directory).read(tree_id))

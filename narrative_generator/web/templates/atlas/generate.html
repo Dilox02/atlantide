@@ -25,12 +25,13 @@
   </form>
   {% if recent %}
     <section class="run-history" aria-labelledby="run-history-title">
-      <h2 id="run-history-title">Generazioni recenti</h2>
+      <h2 id="run-history-title">Cronologia delle generazioni</h2>
       <ul>
         {% for run in recent %}
         <li><a href="{% url 'generation-run' run.run_id %}">{{ run.run_id }} <span>{{ run.published }} / {{ run.total }} pubblicati ↗</span></a></li>
         {% endfor %}
       </ul>
+      {% include "atlas/pagination.html" %}
     </section>
   {% endif %}
 </main>

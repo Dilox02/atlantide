@@ -1,7 +1,8 @@
 from secrets import randbelow, token_hex
 
 from django.conf import settings
-from django.http import Http404, JsonResponse
+from django.core.paginator import Paginator
+from django.http import Http404, JsonResponse, StreamingHttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
@@ -10,19 +11,21 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from portalocker.exceptions import LockException
 
-from narrative_generator.domain import StoryPaths
-from narrative_generator.exporter import story_bundle
+from narrative_generator.domain import StoryPaths, normalize
+from narrative_generator.exporter import StoryBundle
 from narrative_generator.preferences import PreferenceStore
 from narrative_generator.service import (
-    FINAL_STATES,
     BackgroundGenerator,
     GenerationBusy,
 )
-from narrative_generator.storage import StoryLibrary, Workspace
+from narrative_generator.storage import FINAL_STATES, StoryLibrary, Workspace
 
 from .forms import GenerationForm, OptionsForm, SeedCatalogForm
 
 DEMO_ID = "capo-bruma"
+STORIES_PER_PAGE = 24
+JOBS_PER_PAGE = 25
+RUNS_PER_PAGE = 10
 LABELS = {"success": "Raggiunto", "failure": "Mancato", "partial": "Parziale", "unknown": "Incerto"}
 JOB_LABELS = {
     "pending": "In attesa", "generating": "Scrittura dell’originale", "segmenting": "Individuazione dei bivi",
@@ -108,40 +111,61 @@ class ReaderView(View):
         return render(request, "atlas/reader.html", Reader(tree, node_id).context())
 
 
-def catalog_entries():
-    stories = StoryLibrary(settings.DATA_DIR).stories()
-    stories.sort(key=lambda tree: (tree.tree_id != DEMO_ID, tree.title.casefold()))
-    return [
-        {
-            "id": tree.tree_id, "title": tree.title, "url": reverse("story", args=[tree.tree_id]),
-            "genre": (tree.seed.model_extra.get("genre") or "").capitalize(), "height": tree.height_target,
-            "synopsis": tree.provenance.model_extra.get("synopsis") or "",
-            "endings": sum(node.status == "terminal" for node in tree.nodes),
-            "select_url": reverse("home", query={"storia": tree.tree_id}, fragment="esplora"),
-        }
-        for tree in stories
-    ]
+def archive_page(request, selected_id=None):
+    search = request.GET.get("q", "").strip()
+    term = normalize(search)
+    summaries = sorted(
+        (story for story in StoryLibrary(settings.DATA_DIR).summaries() if not term or term in normalize(story.title)),
+        key=lambda story: (story.tree_id != DEMO_ID, story.title.casefold(), story.tree_id),
+    )
+    requested_page = request.GET.get("page")
+    if selected_id and not requested_page:
+        requested_page = next(
+            (index // STORIES_PER_PAGE + 1 for index, story in enumerate(summaries) if story.tree_id == selected_id), 1,
+        )
+    page = Paginator(summaries, STORIES_PER_PAGE).get_page(requested_page)
+    return page, search
+
+
+def catalog_entry(summary):
+    return {
+        "id": summary.tree_id, "title": summary.title, "genre": summary.genre, "height": summary.height,
+        "synopsis": summary.synopsis, "endings": summary.endings, "url": reverse("story", args=[summary.tree_id]),
+    }
 
 
 class HomeView(View):
     def get(self, request):
-        catalog = catalog_entries()
         identifier = request.GET.get("storia")
+        page, search = archive_page(request, identifier)
+        query = {"page": page.number} if page.number > 1 else {}
+        if search:
+            query["q"] = search
+        catalog = [
+            {**catalog_entry(story), "select_url": reverse(
+                "home", query={**query, "storia": story.tree_id}, fragment="esplora",
+            )}
+            for story in page
+        ]
         selected = next((story for story in catalog if story["id"] == identifier), catalog[0] if catalog else None)
-        return render(request, "atlas/home.html", {"catalog": catalog, "selected": selected})
+        return render(request, "atlas/home.html", {
+            "catalog": catalog, "selected": selected, "page": page, "search": search,
+        })
 
 
 class CatalogView(View):
     def get(self, request):
-        return render(request, "atlas/catalog.html", {"catalog": catalog_entries()})
+        page, search = archive_page(request)
+        return render(request, "atlas/catalog.html", {
+            "catalog": [catalog_entry(story) for story in page], "page": page, "search": search,
+        })
 
 
 @method_decorator(never_cache, name="dispatch")
 class StoryExportView(View):
     def get(self, request):
-        return JsonResponse(
-            story_bundle(settings.DATA_DIR),
-            json_dumps_params={"ensure_ascii": False, "indent": 2},
+        return StreamingHttpResponse(
+            StoryBundle(settings.DATA_DIR), content_type="application/json",
             headers={"Content-Disposition": 'attachment; filename="atlantide-storie.json"'},
         )
 
@@ -199,12 +223,10 @@ class SeedCatalogView(PreferencesView):
 class GenerateView(View):
     def render(self, request, form, config, *, status=200):
         with Workspace(settings.DATA_DIR) as workspace:
-            recent = workspace.connection.execute(
-                """SELECT run_id, COUNT(*) AS total, SUM(status='complete') AS published
-                   FROM jobs WHERE run_id GLOB 'web_*' GROUP BY run_id ORDER BY MAX(updated_at) DESC LIMIT 5"""
-            ).fetchall()
+            page = Paginator(range(workspace.web_run_count()), RUNS_PER_PAGE).get_page(request.GET.get("page"))
+            recent = workspace.web_runs(limit=RUNS_PER_PAGE, offset=max(0, page.start_index() - 1))
         return render(request, "atlas/generate.html", {
-            "form": form, "config": config, "recent": recent,
+            "form": form, "config": config, "recent": recent, "page": page,
         }, status=status)
 
     def get(self, request):
@@ -235,22 +257,29 @@ class GenerateView(View):
         return redirect("generation-run", run_id=run_id)
 
 
-def generation_status(run_id):
-    with Workspace(settings.DATA_DIR) as workspace:
-        rows = workspace.jobs(run_id)
-        if not rows:
+def generation_status(run_id, requested_page):
+    db = Workspace(settings.DATA_DIR, read_only=True)
+    if not db.ledger.is_file():
+        raise Http404("Generazione non trovata")
+    with db as workspace:
+        workspace.connection.execute("BEGIN")
+        counts = workspace.job_counts(run_id)
+        total = sum(counts.values())
+        if not total:
             raise Http404("Generazione non trovata")
-        seed = workspace.config(run_id).master_seed
+        page = Paginator(range(total), JOBS_PER_PAGE).get_page(requested_page)
+        rows = workspace.jobs(run_id, limit=JOBS_PER_PAGE, offset=page.start_index() - 1)
+        seed = workspace.run_seed(run_id)
     active = generator.active(settings.DATA_DIR, run_id)
     jobs = [{
         "number": row["job_index"] + 1, "label": JOB_LABELS.get(row["status"], "In elaborazione"),
         "error": row["error"], "url": reverse("story", args=[row["tree_id"]]) if row["tree_id"] else "",
     } for row in rows]
-    finished = sum(row["status"] in FINAL_STATES for row in rows)
+    finished = sum(counts.get(state, 0) for state in FINAL_STATES)
     return {
-        "run_id": run_id, "seed": seed, "active": active, "jobs": jobs, "finished": finished,
-        "total": len(rows), "can_resume": not active and finished < len(rows),
-        "headline": "Generazione in corso" if active else "Generazione sospesa" if finished < len(rows)
+        "run_id": run_id, "seed": seed, "active": active, "jobs": jobs, "finished": finished, "page": page,
+        "total": total, "can_resume": not active and finished < total,
+        "headline": "Generazione in corso" if active else "Generazione sospesa" if finished < total
         else "Generazione terminata",
     }
 
@@ -258,19 +287,21 @@ def generation_status(run_id):
 @method_decorator(never_cache, name="dispatch")
 class GenerationRunView(View):
     def get(self, request, run_id):
-        return render(request, "atlas/generation_run.html", generation_status(run_id))
+        return render(request, "atlas/generation_run.html", generation_status(run_id, request.GET.get("page")))
 
     def post(self, request, run_id):
-        status = generation_status(run_id)
+        status = generation_status(run_id, request.GET.get("page"))
         if status["can_resume"]:
             try:
                 generator.launch(settings.DATA_DIR, run_id)
             except (GenerationBusy, ValueError) as error:
                 return render(request, "atlas/generation_run.html", {**status, "error": str(error)}, status=409)
-        return redirect("generation-run", run_id=run_id)
+        return redirect(reverse("generation-run", args=[run_id], query={"page": status["page"].number}))
 
 
 @method_decorator(never_cache, name="dispatch")
 class GenerationStatusView(View):
     def get(self, request, run_id):
-        return JsonResponse(generation_status(run_id))
+        status = generation_status(run_id, request.GET.get("page"))
+        page = status.pop("page")
+        return JsonResponse({**status, "page": page.number, "pages": page.paginator.num_pages})

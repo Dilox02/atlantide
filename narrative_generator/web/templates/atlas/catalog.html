@@ -6,6 +6,7 @@
   <div class="cover-actions">
     <a class="button button-secondary" href="{% url 'export-stories' %}">Scarica storie e obiettivi <span aria-hidden="true">↓</span></a>
   </div>
+  {% include "atlas/archive_search.html" %}
   <ul class="catalog-list">
   {% for story in catalog %}
     <li>
@@ -19,8 +20,9 @@
       </a>
     </li>
   {% empty %}
-    <li class="notice">Nessun racconto pubblicato.</li>
+    <li class="notice">{% if search %}Nessun racconto trovato.{% else %}Nessun racconto pubblicato.{% endif %}</li>
   {% endfor %}
   </ul>
+  {% include "atlas/pagination.html" %}
 </main>
 {% endblock %}

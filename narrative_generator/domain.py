@@ -10,6 +10,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
+TREE_ID_PATTERN = r"[a-zA-Z0-9_-]+"
+
 
 def canonical(value: object) -> str:
     return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
@@ -163,7 +165,7 @@ class Provenance(Record):
 
 class StoryTree(Record):
     schema_version: Literal["1.0.0"]
-    tree_id: str = Field(pattern=r"^[a-zA-Z0-9_-]+$")
+    tree_id: str = Field(pattern=f"^{TREE_ID_PATTERN}$")
     family_id: str = Field(min_length=1)
     language: str = Field(min_length=2)
     seed: StorySeed
