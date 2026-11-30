@@ -31,10 +31,11 @@ def parser():
         if name == "export":
             command.add_argument("--tasks", default="memory,causality,decision,preference")
             command.add_argument("--output", type=Path)
-            command.add_argument("--ring-tokenizer", type=Path, help="Cartella contenente il tokenizer Ring NCA")
+            command.add_argument("--tokenizer", type=Path, help="Cartella contenente tokenizer.json")
+            command.add_argument("--ring-tokenizer", dest="tokenizer", type=Path, help=argparse.SUPPRESS)
     stories = commands.add_parser("export-stories", help="Esporta l'intero archivio e gli obiettivi in JSON")
     stories.add_argument("--output", type=Path, help="File JSON di destinazione")
-    rollouts = commands.add_parser("import-rollouts", help="Valida ed esporta tracce Ring NCA esistenti")
+    rollouts = commands.add_parser("import-rollouts", help="Valida ed esporta tracce di esecuzione esistenti")
     rollouts.add_argument("--run-id", required=True)
     rollouts.add_argument("--input", type=Path, required=True)
     rollouts.add_argument("--output", type=Path)
@@ -172,7 +173,7 @@ def main(argv=None) -> int:
                     tasks = list(dict.fromkeys(item.strip() for item in arguments.tasks.split(",")))
                     if any(task not in TASKS for task in tasks):
                         raise ValueError(f"Task disponibili: {', '.join(TASKS)}")
-                    token_count = load_token_counter(arguments.ring_tokenizer) if arguments.ring_tokenizer else None
+                    token_count = load_token_counter(arguments.tokenizer) if arguments.tokenizer else None
                     path = arguments.output or directory / "exports" / run_id
                     result = {"path": str(path), "samples": export(workspace, run_id, tasks, path, token_count)}
         print(json.dumps(result, ensure_ascii=False, indent=2))

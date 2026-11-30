@@ -32,7 +32,7 @@ def load_token_counter(folder: Path) -> Callable[[str], int]:
     try:
         from tokenizers import Tokenizer
     except ImportError as error:
-        raise ValueError("Installa tokenizers per usare --ring-tokenizer.") from error
+        raise ValueError("Installa tokenizers per usare --tokenizer.") from error
 
     data = json.loads((folder / "tokenizer.json").read_text(encoding="utf-8"))
     try:

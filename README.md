@@ -59,17 +59,9 @@ python -m narrative_generator export-stories --output stories.json
 python -m narrative_generator export --run-id gcnt_pilot_v1
 ```
 
-The complete JSON export streams one story at a time. Its default file is `data/narrative_generator/exports/storie.json`. The run-specific export writes JSONL for `memory`, `causality`, `decision`, and `preference`. Use `--tasks` to select tasks, including `planning` and `counterfactual`. Memory examples record whether they come from an annotated question or a masked character name. Install `tokenizers` and pass the folder containing your `tokenizer.json` to `--ring-tokenizer` to compute token lengths and distances for Ring NCA. The 80/10/10 split uses a stable hash of the story family and keeps published assignments reproducible.
+The complete JSON export streams one story at a time. Its default file is `data/narrative_generator/exports/storie.json`. The run-specific export writes JSONL for `memory`, `causality`, `decision`, and `preference`. Use `--tasks` to select tasks, including `planning` and `counterfactual`. Memory examples record whether they come from an annotated question or a masked character name. Install `tokenizers` and pass the folder containing your `tokenizer.json` to `--tokenizer` to compute token lengths and memory distances. The 80/10/10 split uses a stable hash of the story family and keeps published assignments reproducible.
 
-## Import Ring NCA rollouts
-
-`import-rollouts` reads existing trajectories. Each JSONL line includes `trace_id`, `tree_id`, `goal_id`, a root-to-terminal node `path`, a `checkpoint`, and `snapshots` with keys `h`, `R`, and `M`. Artifact paths are relative to the manifest directory. The import records checksums and derives outcomes from the tree. Add `episode_id`, `trial`, and `new_rule` to produce adaptation examples from successive attempts. A reviewed alternative at the same decision point can also yield a self-correction example.
-
-```bash
-python -m narrative_generator import-rollouts --run-id gcnt_pilot_v1 --input /path/to/traces.jsonl
-```
-
-Similarity thresholds are pilot values. Review bands are recorded in provenance and audit output. Calibration with annotated pairs, human review at scale, and measurements on a downstream trainer require a pilot corpus and real rollouts.
+Similarity thresholds are pilot values. Review bands are recorded in provenance and audit output.
 
 ## Tests
 
