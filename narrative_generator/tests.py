@@ -161,8 +161,10 @@ class PipelineTests(UnitTestCase):
             self.assertEqual(tree.base_story, demo_tree().base_story)
             self.assertEqual(len(tree.nodes), 7)
             self.assertTrue(tree.provenance.model_extra["contrastive"])
-            counts = export(workspace, self.config.run_id, ["memory", "causality", "decision", "preference"],
-                            self.directory / "exports")
+            with patch.object(StoryTree, "model_validate_json", wraps=StoryTree.model_validate_json) as validate:
+                counts = export(workspace, self.config.run_id, ["memory", "causality", "decision", "preference"],
+                                self.directory / "exports")
+            self.assertEqual(validate.call_count, 1)
             self.assertTrue(all(count > 0 for count in counts.values()))
             self.assertEqual(counts["causality"], 6)
             scenario = self.config.model_copy(update={"run_id": "second"})
@@ -184,7 +186,10 @@ class PipelineTests(UnitTestCase):
             self.assertEqual(model.calls, [])
             self.assertEqual(workspace.jobs(self.config.run_id)[0]["status"], "complete")
             counts = [index.client.count(name, exact=True).count for name in sorted(index.collections)]
-            workspace.sync(index, rebuild=True)
+            with patch.object(index.client, "upsert", wraps=index.client.upsert) as upsert:
+                workspace.sync(index, rebuild=True)
+            self.assertEqual(upsert.call_count, len(counts))
+            self.assertEqual(sum(len(call.args[1]) for call in upsert.call_args_list), sum(counts))
             self.assertEqual(counts, [index.client.count(name, exact=True).count for name in sorted(index.collections)])
             self.assertTrue((workspace.manifests / f"{first}.json").exists())
 
@@ -208,7 +213,9 @@ class PipelineTests(UnitTestCase):
             ]
             source.write_text("\n".join(map(json.dumps, traces)), encoding="utf-8")
             importer = RolloutImporter(workspace, self.config.run_id, source)
-            self.assertEqual(importer.export(output), 4)
+            with patch.object(workspace, "published", wraps=workspace.published) as published:
+                self.assertEqual(importer.export(output), 4)
+            published.assert_called_once_with(self.config.run_id, tree_id=tree.tree_id)
             samples = [json.loads(line) for line in output.read_text().splitlines()]
             self.assertEqual({sample["task"] for sample in samples}, {"adaptation", "self_correction", "introspection"})
             self.assertIn("sha256", samples[0]["metadata"]["snapshots"]["h"])

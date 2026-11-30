@@ -2,6 +2,8 @@ import json
 import re
 from collections import Counter, defaultdict
 from collections.abc import Callable
+from contextlib import ExitStack
+from functools import cached_property
 from itertools import product
 from pathlib import Path
 
@@ -49,12 +51,17 @@ class TrainingSamples:
         self.tree = tree
         self.split = split
         self.paths = StoryPaths(tree)
+        self.goals = {goal.id: goal for goal in tree.goals}
         self.outcomes = {(item.leaf_id, item.goal_id): item for item in tree.outcomes}
-        self.descendants = defaultdict(list)
-        for node in tree.nodes:
+
+    @cached_property
+    def descendants(self):
+        descendants = defaultdict(list)
+        for node in self.tree.nodes:
             if not node.children:
                 for ancestor in self.paths.path(node.id):
-                    self.descendants[ancestor.id].append(node)
+                    descendants[ancestor.id].append(node)
+        return descendants
 
     def sample(self, task, node_id, prompt, *, metadata=None, **targets):
         identity = [self.tree.tree_id, task, node_id, prompt, targets]
@@ -66,16 +73,19 @@ class TrainingSamples:
         }
 
     def memory(self):
+        annotations = {}
         for node in self.tree.nodes:
             path = self.paths.path(node.id)
-            story = self.paths.text(node.id)
+            story = "".join(ancestor.segment for ancestor in path)
             start = len("STORIA: ")
             for ancestor in path[:-1]:
-                facts = [(fact, "annotated") for fact in ancestor.memory
-                         if fact.evidence in ancestor.segment and fact.answer in fact.evidence]
-                if not facts and (fact := self.name_recall(ancestor.segment)):
-                    facts.append((fact, "named_entity_cloze"))
-                for fact, method in facts:
+                if ancestor.id not in annotations:
+                    facts = [(fact, "annotated") for fact in ancestor.memory
+                             if fact.evidence in ancestor.segment and fact.answer in fact.evidence]
+                    if not facts and (fact := self.name_recall(ancestor.segment)):
+                        facts.append((fact, "named_entity_cloze"))
+                    annotations[ancestor.id] = facts
+                for fact, method in annotations[ancestor.id]:
                     end = start + ancestor.segment.index(fact.evidence) + len(fact.evidence)
                     yield self.sample(
                         "memory", node.id, f"STORIA: {story}\nDOMANDA: {fact.question}\nRISPOSTA:",
@@ -156,7 +166,7 @@ class TrainingSamples:
         for (leaf_id, goal_id), outcome in self.outcomes.items():
             if outcome.label != "success":
                 continue
-            goal = next(goal for goal in self.tree.goals if goal.id == goal_id)
+            goal = self.goals[goal_id]
             root, *suffix = self.paths.path(leaf_id)
             yield self.sample(
                 "planning", root.id, f"GOAL: {goal.text}\nSTORIA: {root.segment}\nPROSEGUITO:",
@@ -180,14 +190,14 @@ class TrainingSamples:
 
 def export(workspace: Workspace, run_id: str, tasks: list[str], output: Path,
            token_count: Callable[[str], int] | None = None, cap=128):
-    rows = workspace.published(run_id).fetchall()
-    counts = {}
-    output.mkdir(parents=True, exist_ok=True)
-    for task in tasks:
-        counts[task] = 0
-        with atomic_stream(output / f"{task}.jsonl") as stream:
-            for row in rows:
-                samples = TrainingSamples(StoryTree.model_validate_json(row["document"]), row["split"])
+    counts = dict.fromkeys(tasks, 0)
+    trees = 0
+    with ExitStack() as stack:
+        streams = {task: stack.enter_context(atomic_stream(output / f"{task}.jsonl")) for task in counts}
+        for row in workspace.published(run_id):
+            trees += 1
+            samples = TrainingSamples(StoryTree.model_validate_json(row["document"]), row["split"])
+            for task, stream in streams.items():
                 seen = set()
                 for sample in getattr(samples, task)():
                     if sample["sample_id"] in seen:
@@ -206,5 +216,5 @@ def export(workspace: Workspace, run_id: str, tasks: list[str], output: Path,
                     counts[task] += 1
                     if len(seen) >= cap:
                         break
-    write_json(output / "manifest.json", {"run_id": run_id, "trees": len(rows), "sample_counts": counts})
+    write_json(output / "manifest.json", {"run_id": run_id, "trees": trees, "sample_counts": counts})
     return counts

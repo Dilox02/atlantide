@@ -25,11 +25,10 @@ class Trace(Record):
 
 class RolloutImporter:
     def __init__(self, workspace: Workspace, run_id: str, source: Path):
+        self.workspace = workspace
+        self.run_id = run_id
         self.source = source
-        self.trees = {
-            row["id"]: (StoryTree.model_validate_json(row["document"]), row["split"])
-            for row in workspace.published(run_id)
-        }
+        self.by_tree = {}
         self.references = {}
 
     def reference(self, text: str) -> dict:
@@ -46,7 +45,6 @@ class RolloutImporter:
         return reference
 
     def collect(self):
-        records = []
         seen = set()
         with self.source.open(encoding="utf-8") as stream:
             for line_number, line in enumerate(stream, 1):
@@ -60,22 +58,23 @@ class RolloutImporter:
                 except (OSError, ValueError) as error:
                     raise ValueError(f"Rollout riga {line_number}: {error}") from error
                 seen.add(trace.trace_id)
-                records.append((trace, sample, trace_metadata, outcome))
-        return records
+                yield trace, sample, trace_metadata, outcome
 
     def verify(self, trace: Trace):
-        if trace.tree_id not in self.trees:
-            raise ValueError("Albero assente dai racconti pubblicati di questo run")
         if set(trace.snapshots) != {"h", "R", "M"}:
             raise ValueError("Servono esattamente i riferimenti agli snapshot h, R e M")
-        tree, split = self.trees[trace.tree_id]
-        sample = TrainingSamples(tree, split)
+        if trace.tree_id not in self.by_tree:
+            row = self.workspace.published(self.run_id, tree_id=trace.tree_id).fetchone()
+            if row is None:
+                raise ValueError("Albero assente dai racconti pubblicati di questo run")
+            self.by_tree[trace.tree_id] = TrainingSamples(StoryTree.model_validate_json(row["document"]), row["split"])
+        sample = self.by_tree[trace.tree_id]
         outcome = sample.outcomes.get((trace.path[-1], trace.goal_id))
         if outcome is None or trace.path != [node.id for node in sample.paths.path(trace.path[-1])]:
             raise ValueError("Percorso terminale o goal non compatibile con l'albero")
         adaptation_fields = (trace.episode_id, trace.trial, trace.new_rule)
         if any(field is not None for field in adaptation_fields) and not (
-            trace.episode_id and trace.trial and trace.new_rule in tree.rules
+            trace.episode_id and trace.trial and trace.new_rule in sample.tree.rules
         ):
             raise ValueError("Ogni prova di adattamento richiede episodio, ordine e una regola dell'albero")
         metadata = {
@@ -89,7 +88,7 @@ class RolloutImporter:
     def samples(self, records):
         episodes = defaultdict(list)
         for trace, sample, metadata, outcome in records:
-            goal = next(goal for goal in sample.tree.goals if goal.id == trace.goal_id)
+            goal = sample.goals[trace.goal_id]
             text = sample.paths.text(outcome.leaf_id)
             prompt = f"GOAL: {goal.text}\nTRAIETTORIA: {text}\nESITO:"
             target = {"success": "raggiunto", "partial": "parziale", "failure": "mancato", "unknown": "incerto"}[outcome.label]
@@ -134,7 +133,7 @@ class RolloutImporter:
             trace, sample, metadata, outcome = current
             if prior_outcome.label != "failure" or outcome.label != "success":
                 continue
-            goal = next(goal for goal in sample.tree.goals if goal.id == trace.goal_id)
+            goal = sample.goals[trace.goal_id]
             original = sample.paths.text(prior_trace.path[-1])
             prompt = f"REGOLA: {trace.new_rule}\nGOAL: {goal.text}\nPROVA FALLITA: {original}\nNUOVA PROVA:"
             path = sample.paths.path(outcome.leaf_id)
@@ -151,10 +150,9 @@ class RolloutImporter:
         return result
 
     def export(self, output: Path):
-        records = self.collect()
         count = 0
         with atomic_stream(output) as stream:
-            for sample in self.samples(records):
+            for sample in self.samples(self.collect()):
                 stream.write(json.dumps(sample, ensure_ascii=False) + "\n")
                 count += 1
         return count

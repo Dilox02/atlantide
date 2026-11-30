@@ -7,6 +7,8 @@ import sqlite3
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from functools import lru_cache
+from itertools import groupby
+from operator import itemgetter
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from uuid import NAMESPACE_URL, uuid5
@@ -110,6 +112,7 @@ class Workspace:
                 seconds REAL, error TEXT, created_at TEXT NOT NULL,
                 FOREIGN KEY(run_id, job_index) REFERENCES jobs(run_id, job_index)
             );
+            CREATE INDEX IF NOT EXISTS requests_run_job_key ON requests(run_id, job_index, key, id DESC);
             CREATE TABLE IF NOT EXISTS trees(
                 id TEXT PRIMARY KEY, family_id TEXT NOT NULL, content_hash TEXT UNIQUE NOT NULL,
                 seed_signature TEXT, plot_hash TEXT, document TEXT NOT NULL, checksum TEXT NOT NULL,
@@ -117,10 +120,14 @@ class Workspace:
             );
             CREATE INDEX IF NOT EXISTS trees_plot ON trees(plot_hash);
             CREATE INDEX IF NOT EXISTS trees_seed ON trees(seed_signature);
+            CREATE INDEX IF NOT EXISTS trees_pending ON trees(id) WHERE indexed=0;
+            CREATE INDEX IF NOT EXISTS trees_published_run ON trees(json_extract(document,'$.provenance.run_id'), id)
+                WHERE indexed=1;
             CREATE TABLE IF NOT EXISTS outbox(
                 id TEXT PRIMARY KEY, tree_id TEXT NOT NULL REFERENCES trees(id),
                 collection TEXT NOT NULL, vector TEXT NOT NULL, payload TEXT NOT NULL
             );
+            CREATE INDEX IF NOT EXISTS outbox_tree_collection ON outbox(tree_id, collection, id);
         """)
         return self
 
@@ -253,13 +260,16 @@ class Workspace:
     def stored(self, tree_id):
         return self.connection.execute("SELECT * FROM trees WHERE id=?", (tree_id,)).fetchone()
 
-    def published(self, run_id=None):
+    def published(self, run_id=None, *, tree_id=None):
         query = "SELECT trees.* FROM trees WHERE indexed=1"
+        parameters = []
         if run_id is not None:
-            return self.connection.execute(
-                query + " AND json_extract(document,'$.provenance.run_id')=? ORDER BY id", (run_id,)
-            )
-        return self.connection.execute(query + " ORDER BY id")
+            query += " AND json_extract(document,'$.provenance.run_id')=?"
+            parameters.append(run_id)
+        if tree_id is not None:
+            query += " AND id=?"
+            parameters.append(tree_id)
+        return self.connection.execute(query + " ORDER BY id", parameters)
 
     def sync(self, index: VectorIndex, *, rebuild=False):
         rows = self.connection.execute("SELECT * FROM trees" if rebuild else "SELECT * FROM trees WHERE indexed=0")
@@ -267,9 +277,10 @@ class Workspace:
             points = self.connection.execute(
                 "SELECT * FROM outbox WHERE tree_id=? ORDER BY collection,id", (row["id"],)
             )
-            for point in points:
-                index.upsert(point["collection"], point["id"],
-                             json.loads(point["vector"]), json.loads(point["payload"]))
+            for collection, batch in groupby(points, key=itemgetter("collection")):
+                index.upsert(collection, [
+                    (point["id"], json.loads(point["vector"]), json.loads(point["payload"])) for point in batch
+                ])
             with atomic_stream(self.trees / f'{row["id"]}.json') as stream:
                 stream.write(row["document"])
             write_json(self.manifests / f'{row["id"]}.json', {
@@ -320,13 +331,16 @@ class VectorIndex:
             query_filter=models.Filter(must=must, must_not=must_not)
         ).points
 
-    def upsert(self, collection, identifier, vector, payload):
+    def upsert(self, collection, points):
         if collection not in self.collections:
             self.client.create_collection(
-                collection, vectors_config=models.VectorParams(size=len(vector), distance=models.Distance.COSINE)
+                collection, vectors_config=models.VectorParams(size=len(points[0][1]), distance=models.Distance.COSINE)
             )
             self.collections.add(collection)
-        self.client.upsert(collection, [models.PointStruct(id=identifier, vector=vector, payload=payload)], wait=True)
+        self.client.upsert(
+            collection, [models.PointStruct(id=identifier, vector=vector, payload=payload)
+                         for identifier, vector, payload in points], wait=True,
+        )
 
 
 class StoryLibrary:

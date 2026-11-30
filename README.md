@@ -1,51 +1,33 @@
 # Atlantide
 
-Atlantide genera **dataset decisionali** da storie ramificate. Costruisce il racconto originale, le scelte ai bivi, le conseguenze alternative e gli esiti rispetto a obiettivi espliciti. L'interfaccia Django permette di esplorare ogni albero e confrontare le alternative. I dati si esportano in JSON oppure in JSONL con esempi per scelta, preferenza, causalità e altre attività.
+Atlantide generates **decision-making datasets** from branching Italian stories. It creates an original narrative, alternatives at decision points, and outcomes evaluated against explicit goals. Explore the resulting story trees in a Django interface, download the full archive as JSON, or produce task-specific JSONL for training and evaluation.
 
-![Atlantide e il racconto Il faro di Capo Bruma, con due continuazioni espanse e la mappa delle trame](narrative_generator/docs/images/bivio-atlantide.webp)
+![Atlantide reads The Lighthouse of Cape Bruma, with two expanded continuations and the story map](narrative_generator/docs/images/bivio-atlantide.webp)
 
-## Avvio
+## Quick start
 
-Dalla radice del repository, con Python 3.11 o successivo.
+From the repository root, use Python 3.11 or later.
 
 ```bash
 python -m pip install -r narrative_generator/requirements.txt
 python -m narrative_generator serve
 ```
 
-Apri la [mappa di Atlantide](http://127.0.0.1:8765/) e seleziona un punto per vedere l’anteprima del racconto. Il dimostrativo *Il faro di Capo Bruma* funziona senza modelli. L’[archivio](http://127.0.0.1:8765/racconti/) offre la vista in elenco. Il server di sviluppo ascolta solo su loopback.
+Open the [story map](http://127.0.0.1:8765/) and select a point to preview a story. The demo, *Il faro di Capo Bruma* (*The Lighthouse of Cape Bruma*), works without a model. The [archive](http://127.0.0.1:8765/racconti/) provides a searchable list. The interface and story examples are in Italian. The development server listens on loopback.
 
-La mappa e l’archivio mostrano 24 racconti per pagina. La ricerca per titolo copre tutto l’archivio. La cronologia mostra 10 run per pagina e la pagina di avanzamento mostra 25 job per pagina, con il conteggio del run intero.
+The map and archive show 24 stories per page. Title search covers the full archive. The generation history shows 10 runs per page, and the progress view shows 25 jobs per page while counting the entire run.
 
-In un bivio puoi aprire più scelte per confrontare le anteprime affiancate. Ogni scelta porta a una continuazione distinta. Con **Segui questo ramo** passi al testo completo.
+## Generate stories
 
-Quando il modello genera un ramo, riceve per intero il testo dalla radice al bivio sul percorso corrente. Se il bivio appartiene a un ramo alternativo, il prefisso include i segmenti di quel ramo. La richiesta contiene anche lo stato al bivio, le regole e le azioni già disponibili. Il limite del backend determina quanto contesto può elaborare.
+In [Options](http://127.0.0.1:8765/opzioni/) (**Opzioni**), choose LM Studio, Ollama, a local OpenAI-compatible server, or the OpenAI API. Saved options apply to new runs from the web or CLI. Use `--config` to load a different YAML file or `--run-id` to set an explicit identifier. `resume` uses the configuration recorded for that run.
 
-## Esporta storie e obiettivi
+In [Random categories](http://127.0.0.1:8765/opzioni/categorie/) (**Categorie casuali**), edit the lists the generator samples to build worlds, plots, and characters. Enter one value per line. In YAML, set the lists under `seed_catalog`. Each run keeps its own copy of the catalog.
 
-In [Archivio](http://127.0.0.1:8765/racconti/) premi **Scarica storie e obiettivi**. Il JSON raccoglie l’intero archivio, incluso il dimostrativo, e viene prodotto un racconto alla volta. Per ciascuno contiene il testo originale, i nodi con scelte e continuazioni, gli obiettivi in `goals` e gli esiti annotati in `outcomes`.
+Open [Generate stories](http://127.0.0.1:8765/generazione/) (**Genera racconti**) to start a background run and follow its progress. The form starts with one story and chooses a fresh seed if the field is blank. You can resume an interrupted run from its progress page or the CLI.
 
-```bash
-python -m narrative_generator export-stories --output storie.json
-```
+The optional API key is stored in a local file readable by its owner. You can also set `OPENAI_API_KEY`. Selecting the OpenAI API mode sends story text for generation and embedding to OpenAI.
 
-Se ometti `--output`, il file viene salvato in `data/narrative_generator/exports/storie.json`. Il comando `export --run-id …` crea invece esempi di addestramento in JSONL per il run indicato.
-
-## Modello e valori predefiniti
-
-In [Opzioni](http://127.0.0.1:8765/opzioni/) scegli LM Studio, Ollama, un server locale compatibile con OpenAI o la modalità OpenAI API. I parametri salvati si applicano ai nuovi `init` e `generate`. Con `--config` puoi selezionare uno YAML e con `--run-id` un identificatore esplicito. `resume` carica i parametri registrati per il run.
-
-In [Categorie casuali](http://127.0.0.1:8765/opzioni/categorie/) puoi modificare le liste da cui il generatore estrae mondo, trama e personaggi. Inserisci una voce per riga. In un file YAML puoi impostare le stesse liste sotto `seed_catalog`. La configurazione del run conserva il catalogo utilizzato.
-
-Con [Genera racconti](http://127.0.0.1:8765/generazione/) avvii il motore in background e segui le fasi fino alla pubblicazione. La pagina propone un racconto per volta e genera un nuovo seed quando lasci il campo vuoto. Se il server si interrompe, puoi riprendere il run dalla pagina della generazione o dalla CLI.
-
-La chiave facoltativa viene salvata nella cartella dati locale in un file accessibile al proprietario. In alternativa è disponibile la variabile `OPENAI_API_KEY`. La modalità OpenAI usa l’endpoint ufficiale per generazione ed embedding e invia all’API i testi da elaborare.
-
-```bash
-python -m narrative_generator generate --run-id prova --count 1
-```
-
-La [configurazione pilota](narrative_generator/configs/pilot.yaml) usa LM Studio sulla porta 1234, Gemma per generare e giudicare, e Nomic per gli embedding. Include il catalogo esteso, fino a tre azioni per bivio, profondità 5 e 5.000 token per risposta. Nello YAML puoi impostare un secondo modello in `judge`.
+The [pilot configuration](narrative_generator/configs/pilot.yaml) uses LM Studio on port 1234, Gemma for generation and judging, and Nomic for embeddings. It includes the extended seed catalog, a depth of five decisions, up to three actions per decision, and a 5,000-token cap per response. You can configure a separate judge model under `judge`.
 
 ```bash
 python -m narrative_generator generate --config narrative_generator/configs/pilot.yaml --count 1
@@ -54,31 +36,49 @@ python -m narrative_generator validate --run-id gcnt_pilot_v1
 python -m narrative_generator stats --run-id gcnt_pilot_v1
 python -m narrative_generator dedup audit --run-id gcnt_pilot_v1
 python -m narrative_generator split --run-id gcnt_pilot_v1
+```
+
+`--count` sets the total number of jobs in a run. `init` registers them for later generation. `resume` reuses saved responses and accepted branches and finishes publishing staged trees. Jobs that exhaust the configured attempts enter quarantine. `index rebuild` reconstructs the Qdrant index from the ledger.
+
+The generator and Django share `data/narrative_generator`. Set `ATLAS_DATA_DIR` or pass `--data-dir` before the subcommand to select a different directory. This folder contains canonical trees in `trees/`, checksums in `manifests/`, and task exports in `exports/<run-id>/`.
+
+## How branches are generated
+
+Each branch request contains the complete text from the root to its decision point, including the earlier segments of an alternative path when applicable. The model also receives the world state at the decision point, the rules, and the actions already available. The backend's context window determines how much text it can process.
+
+The generator builds and freezes the original story in segments, then resolves cut points using exact quotes. Offsets are Unicode character indices in NFC-normalized text. A judge checks narrative consistency and the positioning of decisions. The reducer validates events, state transitions, resources, and goal conditions before publication. At a decision point, expand individual choices to compare their previews, then use **Segui questo ramo** to read the full continuation.
+
+See the [tree schema](narrative_generator/schemas/story_tree.schema.json) and the [complete demo tree](narrative_generator/samples/capo-bruma.json).
+
+## Export a dataset
+
+In the [archive](http://127.0.0.1:8765/racconti/), choose **Scarica storie e obiettivi** to download all published stories, including the demo. Each tree includes the original narrative, nodes with actions and continuations, `goals`, and annotated `outcomes`.
+
+```bash
+python -m narrative_generator export-stories --output stories.json
 python -m narrative_generator export --run-id gcnt_pilot_v1
 ```
 
-`--count` imposta il totale dei job con indici da zero per il run. `init` li registra senza avviare il modello. `resume` riusa le risposte salvate e le alternative accettate, e ripubblica un eventuale albero già registrato nel ledger. Un job rifiutato dopo i tentativi configurati va in quarantena. `index rebuild` ricostruisce le proiezioni Qdrant dal ledger.
+The complete JSON export streams one story at a time. Its default file is `data/narrative_generator/exports/storie.json`. The run-specific export writes JSONL for `memory`, `causality`, `decision`, and `preference`. Use `--tasks` to select tasks, including `planning` and `counterfactual`. Memory examples record whether they come from an annotated question or a masked character name. Install `tokenizers` and pass the folder containing your `tokenizer.json` to `--ring-tokenizer` to compute token lengths and distances for Ring NCA. The 80/10/10 split uses a stable hash of the story family and keeps published assignments reproducible.
 
-Il generatore e Django condividono `data/narrative_generator`. Imposta `ATLAS_DATA_DIR` oppure passa `--data-dir` prima del sottocomando per scegliere un’altra directory. Trovi i racconti canonici in `trees/`, i checksum in `manifests/` e le righe di addestramento in `exports/<run-id>/`.
+## Import Ring NCA rollouts
 
-## Formati per Ring NCA
-
-Lo [schema JSON](narrative_generator/schemas/story_tree.schema.json) descrive il formato pubblico. Gli offset sono indici Unicode nel testo NFC. Il generatore crea l’originale per segmenti, lo congela e risolve i tagli con citazioni esatte. Il giudice controlla la coerenza narrativa e la posizione dei bivi. Il reducer verifica eventi, transizioni, risorse e condizioni dei goal prima della pubblicazione.
-
-L’export predefinito include `memory`, `causality`, `decision` e `preference`. Gli esempi di memoria indicano se provengono da una domanda annotata o da una citazione con il nome di un personaggio da ricordare. Puoi aggiungere `planning` e `counterfactual` con `--tasks`. Per calcolare lunghezze e distanze di memoria con Ring NCA, installa la libreria `tokenizers` e passa a `--ring-tokenizer` la cartella del tuo `tokenizer.json`. Lo split 80/10/10 usa un hash stabile della famiglia e conserva le assegnazioni già pubblicate.
-
-`import-rollouts` accetta traiettorie già registrate da Ring NCA. Ogni riga JSONL contiene `trace_id`, `tree_id`, `goal_id`, `path` (ID da radice a terminale), `checkpoint` e `snapshots` con le chiavi `h`, `R` e `M`. I percorsi dei file sono relativi alla cartella del manifest. L’import registra i loro checksum e deriva gli esiti dall’albero. Con `episode_id`, `trial` e `new_rule` annotati può produrre esempi di adattamento da prove successive. Produce anche esempi di autocorrezione quando il bivio osservato offre un percorso alternativo verificato.
+`import-rollouts` reads existing trajectories. Each JSONL line includes `trace_id`, `tree_id`, `goal_id`, a root-to-terminal node `path`, a `checkpoint`, and `snapshots` with keys `h`, `R`, and `M`. Artifact paths are relative to the manifest directory. The import records checksums and derives outcomes from the tree. Add `episode_id`, `trial`, and `new_rule` to produce adaptation examples from successive attempts. A reviewed alternative at the same decision point can also yield a self-correction example.
 
 ```bash
-python -m narrative_generator import-rollouts --run-id gcnt_pilot_v1 --input /percorso/tracce.jsonl
+python -m narrative_generator import-rollouts --run-id gcnt_pilot_v1 --input /path/to/traces.jsonl
 ```
 
-Le soglie di similarità sono i valori iniziali della specifica. Le fasce di revisione vengono registrate nella provenance e nell’audit. La calibrazione con coppie annotate, l’audit umano su larga scala e la misura dell’efficacia sul trainer richiedono un corpus pilota e rollout reali.
+Similarity thresholds are pilot values. Review bands are recorded in provenance and audit output. Calibration with annotated pairs, human review at scale, and measurements on a downstream trainer require a pilot corpus and real rollouts.
 
-## Test
+## Tests
 
 ```bash
 DJANGO_SETTINGS_MODULE=narrative_generator.web.settings python -m django test narrative_generator
 ```
 
-I test usano un modello deterministico per verificare generazione, deduplicazione, checkpoint, riconciliazione dell’indice, export e navigazione Django.
+The suite uses a deterministic model to test generation, deduplication, checkpoints, index reconciliation, exports, and Django navigation.
+
+## License
+
+Atlantide is available under the [MIT License](LICENSE). The bundled DM Sans and Newsreader fonts retain their accompanying Open Font Licenses.
