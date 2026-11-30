@@ -27,13 +27,9 @@ def load_token_counter(folder: Path) -> Callable[[str], int]:
         raise ValueError("Installa tokenizers per usare --ring-tokenizer.") from error
 
     data = json.loads((folder / "tokenizer.json").read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError(f"Tokenizer non valido in {folder}")
-    wrapped = data.get("format") == 2
-    serialized = data.get("tokenizer") if wrapped else canonical(data)
-    if not isinstance(serialized, str):
-        raise ValueError(f"Tokenizer non valido in {folder}")
     try:
+        wrapped = data.get("format") == 2
+        serialized = data.get("tokenizer") if wrapped else canonical(data)
         tokenizer = Tokenizer.from_str(serialized)
     except Exception as error:
         raise ValueError(f"Tokenizer non valido in {folder}") from error
