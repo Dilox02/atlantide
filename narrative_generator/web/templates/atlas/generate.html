@@ -1,0 +1,37 @@
+{% extends "atlas/base.html" %}
+{% block title %}Genera racconti · {% endblock %}
+{% block content %}
+<main id="contenuto" class="frame options-page generation-page">
+  <h1>Genera racconti</h1>
+  <p class="synopsis">Crea una storia originale, i suoi bivi e i possibili finali. I racconti pubblicati appariranno sulla mappa.</p>
+  <form method="post" class="settings-form">
+    {% csrf_token %}
+    {% if form.errors %}
+      <div class="form-feedback form-error" role="alert">{{ form.non_field_errors }}</div>
+    {% endif %}
+    <fieldset class="settings-section">
+      <legend>Nuova generazione</legend>
+      <p class="generation-config">
+        {{ config.llm.model }} · {{ config.generation.height }} bivi originali ·
+        fino a {{ config.generation.branching_max }} scelte per bivio
+        <a href="{% url 'options' %}">Modifica impostazioni</a>
+      </p>
+      <div class="field-grid">
+        {% include "atlas/option_field.html" with field=form.count only %}
+        {% include "atlas/option_field.html" with field=form.master_seed only %}
+      </div>
+    </fieldset>
+    <button type="submit" class="button button-primary">Avvia generazione <span aria-hidden="true">↗</span></button>
+  </form>
+  {% if recent %}
+    <section class="run-history" aria-labelledby="run-history-title">
+      <h2 id="run-history-title">Generazioni recenti</h2>
+      <ul>
+        {% for run in recent %}
+        <li><a href="{% url 'generation-run' run.run_id %}">{{ run.run_id }} <span>{{ run.published }} / {{ run.total }} pubblicati ↗</span></a></li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+</main>
+{% endblock %}

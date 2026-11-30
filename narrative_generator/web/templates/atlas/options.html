@@ -1,0 +1,58 @@
+{% extends "atlas/base.html" %}
+{% load static %}
+{% block title %}Opzioni · {% endblock %}
+{% block scripts %}<script defer src="{% static 'atlas/options.js' %}"></script>{% endblock %}
+{% block content %}
+<main id="contenuto" class="frame options-page">
+  <h1>Opzioni</h1>
+  <p class="synopsis">Scegli il modello e i valori predefiniti per i nuovi run di generazione.</p>
+  {% include "atlas/settings_nav.html" %}
+  {% if saved %}<p class="form-feedback" role="status">Opzioni salvate.</p>{% endif %}
+  <form method="post" class="settings-form">
+    {% csrf_token %}
+    {% if form.errors %}
+      <div class="form-feedback form-error" role="alert">
+        <p>Controlla i campi evidenziati.</p>
+        {{ form.non_field_errors }}
+      </div>
+    {% endif %}
+    <fieldset class="settings-section">
+      <legend>Connessione al modello</legend>
+      <div class="provider-field">{% include "atlas/option_field.html" with field=form.provider only %}</div>
+      <div class="field-grid" data-connection="local">
+        {% for field in form.local_fields %}{% include "atlas/option_field.html" with field=field only %}{% endfor %}
+      </div>
+      <div class="field-grid" data-connection="openai">
+        <p class="field-note">In modalità OpenAI, testo e richieste del generatore vengono inviati all’API.</p>
+        {% for field in form.openai_fields %}{% include "atlas/option_field.html" with field=field only %}{% endfor %}
+        <div class="key-status">
+          {% if has_saved_key %}
+            <p>Chiave salvata su questo computer.</p>
+            <div class="check-field">{{ form.remove_api_key }} {{ form.remove_api_key.label_tag }}</div>
+          {% elif has_environment_key %}
+            <p>Chiave disponibile tramite <code>OPENAI_API_KEY</code>.</p>
+          {% else %}
+            <p>Chiave API da configurare.</p>
+          {% endif %}
+        </div>
+      </div>
+    </fieldset>
+    <fieldset class="settings-section">
+      <legend>Generazione</legend>
+      <div class="field-grid">
+        {% for field in form.story_fields %}{% include "atlas/option_field.html" with field=field only %}{% endfor %}
+      </div>
+      <details class="settings-details"{% if form.errors %} open{% endif %}>
+        <summary>Parametri avanzati</summary>
+        <div class="field-grid">
+          {% for field in form.advanced_fields %}{% include "atlas/option_field.html" with field=field only %}{% endfor %}
+          {% include "atlas/option_field.html" with field=form.max_output_tokens only %}
+          {% include "atlas/option_field.html" with field=form.timeout_seconds only %}
+          <div class="check-field">{{ form.structured_output }} {{ form.structured_output.label_tag }}</div>
+        </div>
+      </details>
+    </fieldset>
+    <button type="submit" class="button button-primary">Salva opzioni</button>
+  </form>
+</main>
+{% endblock %}

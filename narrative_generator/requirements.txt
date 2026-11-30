@@ -1,0 +1,5 @@
+Django>=5.2,<5.3
+pydantic>=2.10,<3
+portalocker>=3,<5
+PyYAML>=6,<7
+qdrant-client>=1.13,<2

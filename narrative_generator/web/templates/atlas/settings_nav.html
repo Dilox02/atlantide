@@ -1,0 +1,4 @@
+<nav class="settings-nav" aria-label="Sezioni delle opzioni">
+  <a href="{% url 'options' %}" {% if request.resolver_match.url_name == "options" %}aria-current="page"{% endif %}>Generazione</a>
+  <a href="{% url 'seed-catalog' %}" {% if request.resolver_match.url_name == "seed-catalog" %}aria-current="page"{% endif %}>Categorie casuali</a>
+</nav>

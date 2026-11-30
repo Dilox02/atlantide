@@ -1,0 +1,38 @@
+{% extends "atlas/base.html" %}
+{% load static %}
+{% block title %}{{ headline }} · {% endblock %}
+{% block scripts %}{% if active %}<script defer src="{% static 'atlas/run.js' %}"></script>{% endif %}{% endblock %}
+{% block content %}
+<main id="contenuto" class="frame options-page generation-page">
+  <h1>{{ headline }}</h1>
+  <p class="synopsis">Seed {{ seed }}</p>
+  {% if error %}<p class="form-feedback form-error" role="alert">{{ error }}</p>{% endif %}
+  <section class="run-tracker"{% if active %} data-status="{% url 'generation-status' run_id %}"{% endif %} aria-labelledby="progress-label">
+    <p id="progress-label">{{ finished }} di {{ total }} racconti elaborati</p>
+    <progress value="{{ finished }}" max="{{ total }}" aria-labelledby="progress-label"></progress>
+    <ol>
+    {% for job in jobs %}
+      <li>
+        <span>Racconto {{ job.number }}</span>
+        <div>
+          {% if job.url %}<a href="{{ job.url }}">Apri il racconto <span aria-hidden="true">↗</span></a>
+          {% else %}<span data-job="{{ job.number }}">{{ job.label }}</span>{% endif %}
+          {% if job.error %}<p class="run-error">{{ job.error }}</p>{% endif %}
+        </div>
+      </li>
+    {% endfor %}
+    </ol>
+  </section>
+  <div class="cover-actions">
+    {% if can_resume %}
+      <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="button button-primary">Riprendi generazione</button>
+      </form>
+    {% endif %}
+    {% if active %}<noscript><a class="button button-secondary" href="{% url 'generation-run' run_id %}">Aggiorna stato</a></noscript>{% endif %}
+    <a class="button button-secondary" href="{% url 'home' %}">Apri la mappa</a>
+    <a class="button button-secondary" href="{% url 'generate' %}">Tutte le generazioni</a>
+  </div>
+</main>
+{% endblock %}

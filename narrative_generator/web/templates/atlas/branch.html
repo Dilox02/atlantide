@@ -1,0 +1,11 @@
+<li class="map-item{% if entry.on_path %} on-path{% endif %}">
+  <a class="map-link" href="{{ entry.url }}" {% if entry.selected %}aria-current="page"{% endif %}>
+    <span class="map-dot{% if entry.source == 'base' %} dot-base{% endif %}" aria-hidden="true"></span>
+    <span>{{ entry.title }}{% if entry.status == "frontier" %}<small>Trama aperta</small>{% endif %}</span>
+  </a>
+  {% if entry.children %}
+  <ol>
+    {% for child in entry.children %}{% include "atlas/branch.html" with entry=child only %}{% endfor %}
+  </ol>
+  {% endif %}
+</li>

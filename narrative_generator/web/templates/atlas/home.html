@@ -1,0 +1,56 @@
+{% extends "atlas/base.html" %}
+{% load static %}
+{% block scripts %}{% if selected %}<script defer src="{% static 'atlas/home.js' %}"></script>{% endif %}{% endblock %}
+{% block content %}
+<main id="contenuto" class="frame home">
+  <section class="home-intro" aria-labelledby="home-title">
+    <h1 id="home-title">Atlante delle <em>storie</em></h1>
+    <p class="synopsis">Scegli un punto per scoprire un racconto e i suoi finali.</p>
+    <a class="button button-secondary home-generate" href="{% url 'generate' %}">Genera racconti <span aria-hidden="true">↗</span></a>
+  </section>
+  {% if selected %}
+    <section id="esplora" class="story-explorer" aria-label="Esplora le storie">
+      <div class="star-map">
+        <header class="star-map-header">
+          <h2>Mappa</h2>
+          <span>{{ catalog|length }} {% if catalog|length == 1 %}racconto{% else %}racconti{% endif %}</span>
+        </header>
+        {% if catalog|length > 7 %}
+          <label class="star-search" hidden>
+            <span>Cerca per titolo</span>
+            <input type="search" id="star-search" placeholder="Titolo del racconto">
+          </label>
+          <p class="star-no-results" role="status" hidden>Nessun racconto corrisponde alla ricerca.</p>
+        {% endif %}
+        <ul class="story-stars{% if catalog|length <= 4 %} story-stars-labelled{% endif %}" aria-label="Punti dei racconti">
+          {% for story in catalog %}
+            <li>
+              <a class="story-star" href="{{ story.select_url }}" data-story="{{ story.id }}"
+                 aria-label="{{ story.title }}" title="{{ story.title }}"
+                 {% if story.id == selected.id %}aria-current="true"{% endif %}>
+                <span class="star-point" aria-hidden="true"></span>
+                {% if catalog|length <= 4 %}<span class="star-label" aria-hidden="true">{{ story.title }}</span>{% endif %}
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+      <article class="story-preview" aria-labelledby="preview-title" aria-live="polite">
+        <p class="preview-genre" {% if not selected.genre %}hidden{% endif %}>{{ selected.genre }}</p>
+        <h2 id="preview-title">{{ selected.title }}</h2>
+        <p class="preview-synopsis" {% if not selected.synopsis %}hidden{% endif %}>{{ selected.synopsis }}</p>
+        <dl class="preview-counts">
+          <div><dt>Bivi originali</dt><dd data-story-height>{{ selected.height }}</dd></div>
+          <div><dt>Finali</dt><dd data-story-endings>{{ selected.endings }}</dd></div>
+        </dl>
+        <a class="button button-primary" id="selected-story-link" href="{{ selected.url }}">
+          Leggi il racconto <span aria-hidden="true">↗</span>
+        </a>
+      </article>
+    </section>
+    {{ catalog|json_script:"story-index" }}
+  {% else %}
+    <p class="notice">L’archivio è ancora vuoto.</p>
+  {% endif %}
+</main>
+{% endblock %}

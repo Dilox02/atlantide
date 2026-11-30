@@ -1,0 +1,90 @@
+{% extends "atlas/base.html" %}
+{% block title %}{{ title }} · {% endblock %}
+{% block navigation %}
+  <a href="#lettura">Lettura</a>
+  <a href="#mappa">Mappa</a>
+{% endblock %}
+{% block content %}
+<main id="contenuto" class="frame">
+  <section class="cover" aria-labelledby="story-title">
+    <p class="kicker">{% if is_demo %}Racconto dimostrativo{% else %}Racconto ramificato{% endif %}</p>
+    <h1 id="story-title">{% if is_demo %}Il faro di <em>Capo Bruma</em>{% else %}{{ title }}{% endif %}</h1>
+    {% if synopsis %}<p class="synopsis">{{ synopsis }}</p>{% endif %}
+    <div class="cover-actions">
+      <a class="button button-primary" href="{% if not original %}{{ original_url }}{% endif %}#lettura">Leggi l’originale <span aria-hidden="true">↓</span></a>
+      <a class="button button-secondary" href="{{ first_choice_url }}">Esplora i bivi <span aria-hidden="true">↗</span></a>
+    </div>
+  </section>
+  <dl class="story-meta">
+    {% if genre %}<div><dt>Genere</dt><dd>{{ genre|capfirst }}</dd></div>{% endif %}
+    {% if setting %}<div><dt>Ambientazione</dt><dd>{{ setting|capfirst }}</dd></div>{% endif %}
+    <div><dt>Scelte originali</dt><dd>{{ tree.height_target }}</dd></div>
+    <div><dt>Finali</dt><dd>{{ ending_count }}</dd></div>
+  </dl>
+  <div class="reading-grid">
+    <article id="lettura" class="reading" aria-labelledby="reader-title" tabindex="-1">
+      <header class="reading-header">
+        <h2 id="reader-title">{% if original %}Storia originale{% elif active.source == "synthetic" %}Trama alternativa{% else %}Percorso originale{% endif %}</h2>
+        {% if not original %}<a href="{{ original_url }}#lettura">Originale <span aria-hidden="true">↗</span></a>{% endif %}
+      </header>
+      {% for chapter in chapters %}
+        <section class="chapter{% if forloop.first %} chapter-opening{% endif %}" aria-label="{% if chapter.node.incoming_action %}{{ chapter.node.incoming_action }}{% else %}Inizio del racconto{% endif %}">
+          {% if not original and chapter.node.source == "synthetic" and chapter.node == active %}
+            <h3>{{ chapter.node.incoming_action }}</h3>
+          {% endif %}
+          <div class="prose">{{ chapter.text|linebreaks }}</div>
+          {% if original and chapter.choice_url %}
+            <a class="inline-choice" href="{{ chapter.choice_url }}"><span class="inline-ordinal">{{ chapter.decision_number|stringformat:"02d" }}</span> Esplora questo bivio <span aria-hidden="true">↗</span></a>
+          {% endif %}
+        </section>
+      {% endfor %}
+      {% if choices %}
+        <section id="bivio" class="options" aria-labelledby="options-title" tabindex="-1">
+          <h3 id="options-title">Cosa succede dopo?</h3>
+          {% if active.model_extra.salience %}<p>{{ active.model_extra.salience }}</p>{% endif %}
+          {% if active.model_extra.next_decision %}<p>{{ active.model_extra.next_decision }}</p>{% endif %}
+          <ul class="choice-grid">
+            {% for choice in choices %}
+              <li>
+                <details class="choice-card">
+                  <summary>
+                    <span><span class="option-kind">{% if choice.source == "base" %}Storia originale{% else %}Alternativa{% endif %}</span>{{ choice.title }}</span>
+                  </summary>
+                  <div class="choice-preview">
+                    <p>{{ choice.preview|truncatewords:42 }}</p>
+                    <a href="{{ choice.url }}">Segui questo ramo <span aria-hidden="true">↗</span></a>
+                  </div>
+                </details>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% elif active.status == "frontier" %}
+        <p class="notice">Trama aperta. La continuazione non è ancora disponibile.</p>
+      {% elif results %}
+        <section class="outcomes" aria-labelledby="outcomes-title">
+          <h3 id="outcomes-title">Esito del percorso</h3>
+          <dl>
+          {% for result in results %}
+            <div><dt>{{ result.goal }}</dt><dd class="outcome-{{ result.status }}">{{ result.label }}</dd></div>
+          {% endfor %}
+          </dl>
+        </section>
+      {% endif %}
+      {% if not original and parent_url %}<a class="back-link" href="{{ parent_url }}"><span aria-hidden="true">←</span> Torna al bivio precedente</a>{% endif %}
+    </article>
+    <aside id="mappa" class="map" aria-labelledby="map-title" tabindex="-1">
+      <header class="map-header">
+        <h2 id="map-title">Mappa delle trame</h2>
+        <dl class="map-legend">
+          <div><dt><span class="map-dot dot-base" aria-hidden="true"></span> Originale</dt></div>
+          <div><dt><span class="map-dot" aria-hidden="true"></span> Alternativa</dt></div>
+        </dl>
+      </header>
+      <nav aria-label="Albero delle trame">
+        <ol class="map-tree">{% include "atlas/branch.html" with entry=map_root only %}</ol>
+      </nav>
+    </aside>
+  </div>
+</main>
+{% endblock %}

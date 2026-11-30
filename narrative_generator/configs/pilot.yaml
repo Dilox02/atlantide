@@ -1,0 +1,688 @@
+run_id: gcnt_pilot_v1
+master_seed: 42
+llm:
+  provider: openai_compatible
+  endpoint: http://127.0.0.1:1234/v1
+  model: google/gemma-4-e4b
+  timeout_seconds: 300
+  structured_output: true
+  max_output_tokens: 5000
+  reasoning_effort: null
+judge: null
+embeddings:
+  provider: openai_compatible
+  endpoint: http://127.0.0.1:1234/v1
+  model: text-embedding-nomic-embed-text-v1.5
+  timeout_seconds: 300
+  structured_output: true
+  max_output_tokens: 3072
+  reasoning_effort: null
+  document_prefix: 'search_document: '
+  duplicate_similarity: 0.93
+  review_similarity: 0.85
+generation:
+  count: 1
+  height: 5
+  branching_max: 3
+  max_nodes: 40
+  max_model_calls: 160
+  max_generated_tokens: 80000
+  max_retries: 2
+  max_seed_attempts: 5
+  base_temperature: 0.7
+  branch_temperature: 0.85
+  judge_temperature: 0.1
+seed_catalog:
+  theme:
+  - collaborazione
+  - scoperta
+  - riparazione
+  - amicizia
+  - memoria
+  - viaggio
+  - fiducia
+  - appartenenza
+  - identità
+  - cambiamento
+  - responsabilità
+  - libertà
+  - curiosità
+  - perdita
+  - rinascita
+  - attesa
+  - riconciliazione
+  - solitudine
+  - convivenza
+  - diversità
+  - eredità
+  - conoscenza
+  - trasformazione
+  - resistenza
+  - cura
+  - reciprocità
+  - giustizia
+  - perdono
+  - coraggio
+  - incertezza
+  - speranza
+  - nostalgia
+  - condivisione
+  - sacrificio
+  - equilibrio
+  - adattamento
+  - crescita
+  - indipendenza
+  - fragilità
+  - meraviglia
+  - comunicazione
+  - disobbedienza
+  - solidarietà
+  - ricerca della verità
+  - passaggio del tempo
+  - rapporto con la natura
+  - conflitto generazionale
+  - accettazione del limite
+  - conservazione del passato
+  - incontro con l'ignoto
+  - costruzione del futuro
+  - conseguenze delle scelte
+  - valore delle piccole cose
+  - legame con i luoghi
+  - paura del cambiamento
+  - trasmissione del sapere
+  - ricerca di un senso
+  - convivenza con l'incertezza
+  - rapporto tra ordine e caos
+  - confine tra realtà e immaginazione
+  - tensione tra individuo e comunità
+  - equilibrio tra progresso e tradizione
+  - riscoperta di ciò che è dimenticato
+  - possibilità di ricominciare
+  - necessità di lasciar andare
+  - valore dell'imperfezione
+  - rispetto delle differenze
+  - peso delle promesse
+  - desiderio di comprensione
+  - incontro tra mondi diversi
+  setting:
+  - faro
+  - biblioteca
+  - stazione di montagna
+  - orchidea orbitale
+  - laboratorio di liuteria
+  - villaggio lagunare
+  - serre sommerse
+  - monastero scavato nel sale
+  - osservatorio meteorologico abbandonato
+  - nave-cisterna trasformata in mercato
+  - archivio sotterraneo
+  - isola con cava di marmo dismessa
+  - pensione termale fuori stagione
+  - funicolare sospesa tra due vallate
+  - giardino botanico notturno
+  - quartiere portuale nella nebbia
+  - cava allagata
+  - teatro in rovina ancora abitato
+  - stazione radio d’altura
+  - museo di strumenti ottici
+  - colonia marina su palafitte
+  - santuario costruito dentro una scogliera
+  - deposito ferroviario riconvertito
+  - conservatorio semiabbandonato
+  - serra artica
+  - quartiere di case galleggianti
+  - officina di restauro nautico
+  - archivio climatico orbitale
+  - diga con villaggio tecnico annesso
+  - sanatorio in altura
+  - planetario municipale dimenticato
+  - porto fluviale di frontiera
+  - città-canale dentro una cupola
+  - cava lunare botanica
+  - torre idrica abitata
+  - campeggio scientifico su un ghiacciaio
+  - tipografia in un ex convento
+  - acquario oceanografico dismesso
+  - giardino di orchidee in gravità artificiale
+  - borgo costruito attorno a una chiusa
+  genre:
+  - avventura
+  - realistico
+  - mistero
+  - fantascienza
+  - fantastico
+  - giallo
+  - drammatico
+  - commedia
+  - storico
+  - distopico
+  - horror
+  - fiabesco
+  - surreale
+  - thriller
+  - psicologico
+  - mitologico
+  - sentimentale
+  - gotico
+  - satirico
+  - realismo magico
+  - post-apocalittico
+  - formazione
+  - grottesco
+  - spionaggio
+  - quotidiano
+  era:
+  - contemporanea
+  - passato immaginario
+  - futuro vicino
+  - futuro remoto
+  - preistoria
+  - antichità
+  - medioevo
+  - rinascimento
+  - età moderna
+  - Ottocento
+  - primo Novecento
+  - secondo dopoguerra
+  - anni Sessanta
+  - anni Ottanta
+  - anni Novanta
+  - primi anni Duemila
+  - presente alternativo
+  - passato alternativo
+  - futuro distopico
+  - futuro utopico
+  - epoca post-apocalittica
+  - epoca mitologica
+  - epoca indefinita
+  - epoca senza tempo
+  - epoche sovrapposte
+  goal_archetype:
+  - consegnare un oggetto
+  - coordinare il gruppo
+  - salvare un archivio
+  - mantenere una promessa
+  - scoprire una regola
+  - evitare una perdita
+  - recuperare un oggetto
+  - raggiungere un luogo
+  - proteggere una persona
+  - ottenere un permesso
+  - verificare un'informazione
+  - rispettare una scadenza
+  - riparare uno strumento
+  - ristabilire un contatto
+  - ricostruire una sequenza
+  - custodire un segreto
+  - risolvere un equivoco
+  - distribuire una risorsa
+  - convincere qualcuno
+  - ritrovare una persona
+  - completare uno scambio
+  - identificare un responsabile
+  - preservare un equilibrio
+  - organizzare una partenza
+  - impedire un errore
+  - trasmettere un messaggio
+  - decifrare un segnale
+  - liberare uno spazio
+  - restituire un oggetto
+  - risparmiare una risorsa
+  - raggiungere un accordo
+  - ottenere una prova
+  - ricostruire un evento
+  - mantenere un impegno
+  - superare un confine
+  - garantire un accesso
+  - trovare un'alternativa
+  - sincronizzare due azioni
+  - riconoscere un'eccezione
+  - risolvere una disputa
+  - anticipare una conseguenza
+  - conservare una testimonianza
+  - conquistare la fiducia
+  - individuare una causa
+  - ripristinare un ordine
+  - nascondere un'informazione
+  - riunire persone separate
+  - completare una raccolta
+  - prevenire un conflitto
+  - soddisfare una condizione
+  - estinguere un debito
+  - individuare un percorso
+  - trasferire una responsabilità
+  - proteggere una risorsa
+  - correggere una procedura
+  - recuperare il tempo perduto
+  - stabilire una priorità
+  - dimostrare un'ipotesi
+  - ottenere una collaborazione
+  - riconciliare due esigenze
+  - garantire la continuità
+  - interrompere un ciclo
+  - rispettare un divieto
+  - riconoscere un impostore
+  - ripristinare una comunicazione
+  - scegliere un successore
+  - evitare una separazione
+  - preservare un ricordo
+  - portare a termine un incarico
+  - ricostruire una relazione
+  - garantire una distribuzione equa
+  - impedire una trasformazione
+  - rendere reversibile una scelta
+  - verificare un'identità
+  - trovare una risorsa sostitutiva
+  - mantenere un sistema funzionante
+  - scoprire un legame nascosto
+  - rendere accessibile un'informazione
+  - limitare le conseguenze di un errore
+  - soddisfare due condizioni incompatibili
+  obstacle:
+  - risorsa limitata
+  - scadenza
+  - informazione mancante
+  - permesso negato
+  - strumento guasto
+  - vincoli in conflitto
+  - accesso bloccato
+  - tempo insufficiente
+  - risorsa contesa
+  - persona irreperibile
+  - informazione errata
+  - oggetto smarrito
+  - promessa incompatibile
+  - accordo infranto
+  - dipendenza da altri
+  - percorso interrotto
+  - ordine contraddittorio
+  - condizione non soddisfatta
+  - possesso contestato
+  - regola ambigua
+  - costo eccessivo
+  - conseguenza imprevista
+  - capacità insufficiente
+  - comunicazione interrotta
+  - identità sconosciuta
+  - priorità concorrenti
+  - sequenza obbligata
+  - azione irreversibile
+  - impegno precedente
+  - risorsa deteriorata
+  - testimonianze discordanti
+  - scelta obbligata
+  - confine invalicabile
+  - obiettivo incompatibile
+  - responsabilità condivisa
+  - fiducia compromessa
+  - autorizzazione scaduta
+  - evento imprevedibile
+  - errore di valutazione
+  - assenza di prove
+  - debito non estinto
+  - scambio svantaggioso
+  - disponibilità intermittente
+  - condizione variabile
+  - informazione inaccessibile
+  - ritardo accumulato
+  - quantità insufficiente
+  - distanza eccessiva
+  - alternativa indisponibile
+  - requisito sconosciuto
+  - conflitto di interessi
+  - obbligo inatteso
+  - regola modificata
+  - dipendenza circolare
+  - finestra temporale ristretta
+  - collaborazione negata
+  - ostacolo fisico
+  - errore di identificazione
+  - risorsa non rinnovabile
+  - accordo incompleto
+  - memoria inaffidabile
+  - perdita di controllo
+  - effetto ritardato
+  - azione simultanea
+  - costo nascosto
+  - divieto temporaneo
+  - destinazione incerta
+  - interruzione improvvisa
+  - dilemma morale
+  - soluzione parziale
+  - priorità imposta
+  - condizione irreversibile
+  - accesso esclusivo
+  - conseguenze sproporzionate
+  - assenza di alternative
+  style:
+  - terza persona
+  - prima persona
+  - seconda persona
+  - prosa semplice
+  - dialogo essenziale
+  - prosa asciutta
+  - tono intimista
+  - narrazione impersonale
+  - descrizione sensoriale
+  - monologo interiore
+  - prosa evocativa
+  - dialogo allusivo
+  - tono ironico
+  - narrazione osservativa
+  - stile documentaristico
+  - prosa frammentaria
+  - tono distaccato
+  - narrazione corale
+  - stile cinematografico
+  - prosa poetica
+  - dialogo quotidiano
+  - tono contemplativo
+  - stile fiabesco
+  - narrazione in tempo reale
+  - prosa colloquiale
+  - tono surreale
+  - narrazione per omissioni
+  - stile epistolare
+  - prosa incalzante
+  - tono malinconico
+  - narrazione introspettiva
+  - stile cronachistico
+  - prosa telegrafica
+  - dialogo sottinteso
+  - tono enigmatico
+  - stile teatrale
+  - narrazione non lineare
+  - prosa concreta
+  - tono neutro
+  - narrazione inaffidabile
+  mechanisms:
+  - possesso
+  - tempo
+  - quantità
+  - permessi
+  - sequenza
+  - informazione osservabile
+  - accesso
+  - scambio
+  - distanza
+  - priorità
+  - disponibilità
+  - informazione nascosta
+  - posizione
+  - appartenenza
+  - trasformazione
+  - dipendenza
+  - durata
+  - frequenza
+  - compatibilità
+  - esclusione
+  - accumulo
+  - consumo
+  - trasferimento
+  - attesa
+  - capacità
+  - soglia
+  - vincolo
+  - distribuzione
+  - condivisione
+  - sostituzione
+  - alternanza
+  - sincronizzazione
+  - ripetizione
+  - scadenza
+  - movimento
+  - direzione
+  - velocità
+  - identità
+  - riconoscimento
+  - gerarchia
+  - equivalenza
+  - corrispondenza
+  - combinazione
+  - separazione
+  - connessione
+  - interruzione
+  - continuità
+  - condizione
+  - eccezione
+  - reciprocità
+  - obbligo
+  - divieto
+  - scelta
+  - rinuncia
+  - costo
+  - valore
+  - rarità
+  - probabilità
+  - rischio
+  - incertezza
+  - casualità
+  - conseguenza
+  - causalità
+  - reversibilità
+  - conservazione
+  - perdita
+  - acquisizione
+  - generazione
+  - duplicazione
+  - eliminazione
+  - attivazione
+  - disattivazione
+  - sblocco
+  - blocco
+  - saturazione
+  - riserva
+  - esaurimento
+  - rigenerazione
+  - decadimento
+  - equilibrio
+  - compensazione
+  - competizione
+  - cooperazione
+  - negoziazione
+  - fiducia
+  - reputazione
+  - debito
+  - promessa
+  - ricompensa
+  - penalità
+  - controllo
+  - responsabilità
+  - delegazione
+  - rivelazione
+  - verifica
+  - falsificazione
+  - memoria
+  - tracciabilità
+  - comunicazione
+  - propagazione
+  names:
+  - Mira
+  - Elio
+  - Nora
+  - Samir
+  - Alma
+  - Dante
+  - Lia
+  - Milo
+  - Irene
+  - Zeno
+  - Ada
+  - Nadir
+  - Cora
+  - Teo
+  - Viola
+  - Enea
+  - Mila
+  - Dario
+  - Nina
+  - Amir
+  - Iris
+  - Olmo
+  - Eva
+  - Tobia
+  - Leda
+  - Nico
+  - Selma
+  - Ivo
+  - Alba
+  - Noè
+  - Yara
+  - Leon
+  - Ines
+  - Siro
+  - Lea
+  - Ruben
+  - Vera
+  - Nilo
+  - Maia
+  - Ettore
+  - Dalia
+  - Miro
+  - Zoe
+  - Karim
+  - Livia
+  - Giona
+  - Adele
+  - Cosmo
+  - Nerea
+  - Tito
+  - Lena
+  - Arturo
+  - Amina
+  - Ivan
+  - Elsa
+  - Liam
+  - Ida
+  - Dorian
+  - Petra
+  - Remo
+  - Frida
+  - Elia
+  - Tea
+  - Ezra
+  - Sveva
+  - Loris
+  - Lara
+  - Sami
+  - Anita
+  - Neri
+  - Micol
+  - Diego
+  - Aura
+  - Mika
+  - Ester
+  - Gioele
+  - Naima
+  - Bruno
+  - Elda
+  - Alan
+  - Dora
+  - Luan
+  - Flora
+  - Aron
+  - Noa
+  - Martino
+  - Cleo
+  - Omar
+  - Runa
+  - Lucio
+  - Elina
+  - Idris
+  - Gaia
+  - Romeo
+  - Neva
+  - Vasco
+  - Agata
+  - Amos
+  - Diana
+  traits:
+  - Prudente
+  - Curioso
+  - Tenace
+  - Impulsivo
+  - Riflessivo
+  - Empatico
+  - Ironico
+  - Riservato
+  - Intraprendente
+  - Sognatore
+  - Meticoloso
+  - Generoso
+  - Diffidente
+  - Intuitivo
+  - Ostinato
+  - Creativo
+  - Paziente
+  - Inquieto
+  - Audace
+  - Discreto
+  - Malinconico
+  - Leale
+  - Indipendente
+  - Sensibile
+  - Ambizioso
+  - Distratto
+  - Premuroso
+  - Scettico
+  - Spontaneo
+  - Perfezionista
+  - Avventuroso
+  - Timido
+  - Carismatico
+  - Razionale
+  - Imprevedibile
+  - Altruista
+  - Competitivo
+  - Socievole
+  - Solitudinario
+  - Determinato
+  - Ottimista
+  - Permaloso
+  - Idealista
+  - Pragmatico
+  - Misterioso
+  - Gentile
+  - Caparbio
+  - Scontroso
+  - Diplomatico
+  - Eccentrico
+  - Affettuoso
+  - Ribelle
+  - Osservatore
+  - Ingegnoso
+  - Insicuro
+  - Coraggioso
+  - Sospettoso
+  - Equilibrato
+  - Ingenuo
+  - Passionale
+  - Methodico
+  - Irrequieto
+  - Concreto
+  - Suscettibile
+  - Fantasioso
+  - Protettivo
+  - Testardo
+  - Contemplativo
+  - Vivace
+  - Polemico
+  - Affidabile
+  - Schivo
+  - Entusiasta
+  - Pigro
+  - Adattabile
+  - Intransigente
+  - Romantico
+  - Cinico
+  - Energico
+  - Pacifico
+  - Lunatico
+  - Scrupoloso
+  - Introverso
+  - Estroverso
+  - Sarcastico
+  character_counts:
+  - 1
+  - 2
+  - 3

@@ -1,0 +1,32 @@
+{% load static %}<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071427">
+  <title>{% block title %}{% endblock %}Atlantide</title>
+  <link rel="stylesheet" href="{% static 'atlas/reader.css' %}">
+  {% block scripts %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#contenuto">Salta al contenuto</a>
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <a class="brand" href="{% url 'home' %}" aria-label="Atlantide, pagina iniziale">
+        <span class="brand-mark" aria-hidden="true"><span></span></span>
+        <span>Atlantide<span class="brand-point">.</span></span>
+      </a>
+      <nav aria-label="Navigazione principale">
+        {% block navigation %}{% endblock %}
+        <a href="{% url 'catalog' %}" {% if request.resolver_match.url_name == "catalog" %}aria-current="page"{% endif %}>Archivio</a>
+        <a class="nav-options" href="{% url 'options' %}" {% if request.resolver_match.url_name == "options" %}aria-current="page"{% elif request.resolver_match.url_name == "seed-catalog" %}aria-current="location"{% endif %}>Opzioni</a>
+      </nav>
+    </div>
+  </header>
+  {% block content %}{% endblock %}
+  <footer class="frame footer">
+    <a class="brand brand-small" href="{% url 'home' %}">Atlantide<span class="brand-point">.</span></a>
+    <a href="{% url 'catalog' %}">Tutti i racconti <span aria-hidden="true">↗</span></a>
+  </footer>
+</body>
+</html>

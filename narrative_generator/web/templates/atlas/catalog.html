@@ -1,0 +1,26 @@
+{% extends "atlas/base.html" %}
+{% block title %}Archivio · {% endblock %}
+{% block content %}
+<main id="contenuto" class="frame catalog">
+  <h1>Archivio</h1>
+  <div class="cover-actions">
+    <a class="button button-secondary" href="{% url 'export-stories' %}">Scarica storie e obiettivi <span aria-hidden="true">↓</span></a>
+  </div>
+  <ul class="catalog-list">
+  {% for story in catalog %}
+    <li>
+      <a href="{{ story.url }}">
+        <div>
+          <h2>{{ story.title }}</h2>
+          {% if story.synopsis %}<p>{{ story.synopsis }}</p>{% endif %}
+          <span class="catalog-meta">{% if story.genre %}{{ story.genre|capfirst }} · {% endif %}{{ story.height }} {% if story.height == 1 %}scelta originale{% else %}scelte originali{% endif %}</span>
+        </div>
+        <span class="catalog-arrow" aria-hidden="true">↗</span>
+      </a>
+    </li>
+  {% empty %}
+    <li class="notice">Nessun racconto pubblicato.</li>
+  {% endfor %}
+  </ul>
+</main>
+{% endblock %}

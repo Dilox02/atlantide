@@ -1,0 +1,32 @@
+{% extends "atlas/base.html" %}
+{% block title %}Categorie casuali · {% endblock %}
+{% block content %}
+<main id="contenuto" class="frame options-page">
+  <h1>Categorie casuali</h1>
+  <p class="synopsis" id="category-help">Il generatore estrae i valori da queste liste. Aggiungi, modifica o rimuovi una voce per riga.</p>
+  {% include "atlas/settings_nav.html" %}
+  {% if saved %}<p class="form-feedback" role="status">Categorie salvate.</p>{% endif %}
+  <form method="post" class="settings-form" aria-describedby="category-help">
+    {% csrf_token %}
+    {% if form.errors %}
+      <div class="form-feedback form-error" role="alert">
+        <p>Controlla i campi evidenziati.</p>
+        {{ form.non_field_errors }}
+      </div>
+    {% endif %}
+    <fieldset class="settings-section">
+      <legend>Mondo e trama</legend>
+      <div class="field-grid">
+        {% for field in form.story_fields %}{% include "atlas/option_field.html" with field=field only %}{% endfor %}
+      </div>
+    </fieldset>
+    <fieldset class="settings-section">
+      <legend>Personaggi</legend>
+      <div class="field-grid">
+        {% for field in form.character_fields %}{% include "atlas/option_field.html" with field=field only %}{% endfor %}
+      </div>
+    </fieldset>
+    <button class="button button-primary" type="submit">Salva categorie</button>
+  </form>
+</main>
+{% endblock %}
